@@ -1,201 +1,68 @@
-% Section 6: Case Study
-% Source: context/Case_Study_OpenOrderbook.md (all sections §CS1-§CS9)
-% Source: context/Paper_Layout_Plan.md §6
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 6: Field case study. Numbers from generated/numbers.tex (analysis/14_mcp_uat_logs.py). No em-dashes.
 
-\section{Industrial Case Study}\label{sec:case_study}
+\section{Field Case Study}\label{sec:case_study}
 
-This section presents the industrial case study using a mixed-method design: qualitative
-triangulation across five evidence sources is augmented by the ecological
-validity arm as an embedded controlled experiment (the no-Vault counterfactual).
+The architecture was first built in an industrial setting. We report that setting as an observational case
+study~\cite{runeson2009case} that completes \Contrib{3}: it shows the failure outside the laboratory and what happened when the Vault was deployed, but it
+is not an independent validation (Section~\ref{sec:threats}).
 
-\subsection{Case Context}\label{sec:case_context}
+\textbf{Context.} The case is an AI-native trading interface of \anon{a European fintech company}{Abbey Technologies GmbH}
+% ANON: company name
+with about 13{,}000 registered users. An LLM agent turns trader instructions into MCP tool calls. A tool acquires an RS256 JWT of
+about 1{,}080 characters from the identity provider, and trading tools forward it to a REST API, which rejects any altered token
+with HTTP~403. The deployment studied is the company's sales environment, used by the chief executive with real clients. In the
+terms of Table~\ref{tab:variation}, the credential source is a signing service on the user's side, the protected resource a REST
+trading API, and the model is configurable, including a local model for clients who keep data on their own hardware.
 
-% ANON: All identifying details below are anonymised for double-anonymous review.
-% Camera-ready version will name the company, product, and personnel with consent.
+\textbf{Evidence.} (1)~The MCP server's own logs from 18 March 2026, kept after the original analysis and reduced to aggregates
+(tool name, date, token length, validator outcome; no tokens or client data); (2)~the source history of the server and the AI
+client; (3)~the developers' account. Client and model are not logged; the developers used Claude models.
 
-The case is a
-\anon{production blockchain trading platform}{production OpenOrderbook/Upstream Exchange platform}
-operated by
-\anon{a Swiss-based fintech company}{Abbey Technologies GmbH}
-serving approximately 13{,}000 registered users.
-% ANON: company name, product name, exchange name
-The platform provides fixed-return options trading in tokenised financial
-instruments through an AI-native interface: an LLM orchestrator translates
-trader instructions into on-chain operations via MCP tool chains. The
-blockchain infrastructure is a private Proof-of-Authority (PoA) Ethereum-compatible
-network with four active nodes.
-
-Authentication uses RS256~\cite{rfc7518} JWTs~\cite{rfc7519} issued by Azure AD B2C at approximately
-1{,}080 characters, placing the production tokens in the \emph{very long} tier
-of our experimental design (Section~\ref{sec:objects}). A single character
-corruption invalidates the RSA signature and produces an HTTP~403
-rejection at the downstream API~\cite{rfc6750}. The LLM configuration supports multiple
-providers (the controlled study includes Claude, GPT, and Gemini families);
-a local privacy-preserving mode using Gemma~4~E4B (4B-parameter open-weight,
-Ollama) is also supported for data-sovereignty deployments.
-
-\textbf{Concrete instantiation.}
-\texttt{[VP:~LLM]} = user-configurable model; \texttt{[VP:~Protected Resource]} = PoA
-Ethereum RPC + REST trading API; \texttt{[VP:~Credential-Bearing Tool]} = RS256
-signing service issuing Azure AD B2C JWTs.
-
-\subsection{Evidence Sources}\label{sec:evidence}
-
-Five independent evidence sources are triangulated. (1)~Production source code
-and git commit history provide an objective timeline of mitigations.
-(2)~Contemporaneous developer communications document the misdiagnosis phase
-and the qualitative observation that prompting ``gave better results.''
-(3)~A structured interview with
-\anon{the company's CEO and infrastructure engineer}{Brian Collins and Pete Hall}
-% ANON: personnel names
-provides architectural context and co-author fact verification.
-(4)~The ecological validity arm ($N\!=\!1{,}600$) serves a dual role: it
-quantifies the production-specific \DFR{} for the main study, and it
-constitutes the controlled counterfactual strand of this case study---the
-\emph{no-Vault} condition instantiated on the actual production system via
-an environment variable flag (\texttt{RESEARCH\_RAW\_MODE=true}), providing
-a quantified baseline against which the post-Vault observation is interpreted. (5)~Commit-level pre/post evidence confirms zero
-authentication failures after Vault deployment. No source contradicts another.
-
-\subsection{Discovery Trajectory}\label{sec:trajectory}
-
-JWT corruption was first observed on 2026-04-03 during UAT testing, eight days
-after the MCP server was first built. The observable symptom was intermittent
-\texttt{HTTP 403 Unauthorized} responses from the downstream REST API on
-authenticated trading operations. The intermittent failure rate was
-approximately 20\%, consistent with the very-long tier \DFR{} in the
-controlled study.
-
-\textbf{Misdiagnosis.}
-The failure was attributed to infrastructure: signatures failed
-\texttt{RSA.VerifyData()} against all six active JWKS keys. One key was 47 days
-old, leading to the hypothesis that Azure AD was issuing tokens with a stale
-private key; a Microsoft Support case was raised. The misdiagnosis was plausible:
-a JWT corrupted by single-character substitution is cryptographically
-indistinguishable from a token signed with an invalid key.
-
-\textbf{Root cause identification.}
-\anon{The lead developer}{Andrew Le Gear},
-% ANON: personnel name
-who had personally observed the corruption during testing, independently
-formed the LLM relay hypothesis from knowledge of how LLMs handle opaque,
-high-entropy strings. A diagnostic mechanism was added to the tool chain: the
-\texttt{acquire\_bearer\_token} tool was modified to return a
-\texttt{tokenFingerprint} (SHA256[:16] of the JWT), and a verification tool
-was added to compute the fingerprint of the received bearer token. Comparing
-fingerprints before and after LLM relay confirmed that the token was being
-altered in transit.
-
-\textbf{Prompting-first mitigation.}
-The initial response followed a prompting-first trajectory: a 318-character
-\texttt{CRITICAL} verbatim fidelity instruction was added to the
-\texttt{bearerToken} parameter in the tool registry. The instruction explicitly
-names the RSA signature consequence and the single-character precision
-requirement.
-The partial improvement confirmed the relay hypothesis but did not solve the
-problem. This is precisely the intervention evaluated in the ecological
-validity arm (Section~\ref{sec:eco_results}): the same 318-character
-instruction, the same production JWT schema, producing 19.9\% residual \DFR{}.
-
-\textbf{Architectural solution.}
-On 2026-04-13 (commit \texttt{5df1b265a}),
-\anon{the lead developer}{Le Gear}
-% ANON: personnel name
-deployed the Vault implementation, with the commit comment: \emph{``Bearer token
-vault: bypass the LLM to prevent token corruption. The LLM hallucinates data
-into JWT tokens (expanding claims, appending fake responses). We intercept the
-token from acquire\_bearer\_token results and inject it directly.''}
-This comment identifies two failure modes observed in production:
-(1)~semantic expansion, where the LLM hallucinated additional JSON claims
-into the JWT payload; and (2)~content fabrication, where the LLM appended
-fabricated tool-response content after the JWT. Both are consistent with the
-failure taxonomy in Table~\ref{tab:taxonomy}.
-
-The commit message uses no architectural pattern vocabulary; the solution was
-derived from first principles under production pressure. Pattern identification
-and naming were applied retrospectively, confirming the RA as a naturally
-emerging solution that this paper names, formalises, and validates.
-
-\subsection{Reactive Mitigations as Defence-in-Depth}\label{sec:reactive}
-
-Before the Vault was implemented, and retained alongside it as defence-in-depth,
-two reactive mitigation layers were added to the MCP handler. The first,
-\texttt{SanitizeBearerToken()}, handles structural failures: it extracts the
-\texttt{accessToken} field when the LLM passes the full JSON response object
-(case~1), strips non-Base64url characters appended after the signature
-(case~2), and removes \texttt{Bearer} prefix confusion (case~3). The second,
-\texttt{JwtValidator.ValidateAndRepairAsync()}, implements single-character
-brute-force repair of RS256 signatures: for each character position in the
-signature segment, it substitutes all 64 Base64url characters and tests
-\texttt{RSA.VerifyData()} against the JWKS keys. This repairs Levenshtein-1
-corruption in the signature segment but cannot repair multi-character corruption
-or payload-level semantic substitution.
-
-Table~\ref{tab:coverage} maps these layers against the failure taxonomy. The
-reactive mitigations cover format errors and low-Levenshtein signature
-corruption but cannot detect semantic substitution (\texttt{sem\_sub}), where
-the corrupted token is well-formed and plausible-length. The Vault is the only
-mechanism with complete coverage: it bypasses the failure mode entirely by
-removing the credential from the LLM's inference path.
+\textbf{Timeline.} Intermittent 403 errors appeared in early April, eight days after the MCP server was first built. They were
+first blamed on key rotation at the identity provider: signatures failed against every published key, and a support case was
+raised. The misdiagnosis was plausible, because a token with one altered character is indistinguishable from one signed with an
+unknown key. A developer who had seen tokens change during testing suspected the relay; a diagnostic tool that returned a
+fingerprint (hash prefix) of the token before and after the model's relay confirmed that the token changed in transit.
+The team then tried prompting (the 318-character instruction tested in the eco arm), which in the developers' words at the time
+``gave better results'' but did not stop the 403 errors, and by 13 April
+added two reactive layers in the server: a sanitiser for structural errors (a whole JSON object passed instead of the token,
+text appended after the signature, a duplicated \texttt{Bearer} prefix) and a validator that verifies each token and repairs
+single-character changes in the signature by trying every substitution. These reduced but did not remove failures, and
+Table~\ref{tab:coverage} shows why. The Vault was written in the AI client from first principles under production pressure; the
+commit message uses no pattern vocabulary and records what the team had seen:
+\begin{quote}
+\emph{``Bearer token vault: bypass the LLM to prevent token corruption. The LLM hallucinates data into JWT tokens (expanding
+claims, appending fake responses). We intercept the token from acquire\_bearer\_token results and inject it directly.''}
+\end{quote}
+The two behaviours it names, claims added to the payload and invented tool output appended after the token, are the
+substitution and appended-text failures of Tables~\ref{tab:taxonomy} and~\ref{tab:coverage}. The Vault was deployed on 20 May 2026. To confirm the effect, the team then deliberately switched back to the old client for
+a short comparison and then restored the Vault.
 
 \begin{table}[t]
-\centering
-\footnotesize
-\vspace{-4pt}\caption{Defence-in-depth coverage matrix. Reactive mitigations cover a subset
-of failure modes; the Vault covers all by bypassing LLM relay.}
-\label{tab:coverage}
-\begin{tabular}{@{}lccc@{}}
+\caption{Failure modes covered by the case study's mitigations.}\label{tab:coverage}
+\begin{tabular}{lccc}
 \toprule
-\textbf{Failure mode} & \textbf{Sanitize} & \textbf{Validator} & \textbf{Vault} \\
+Failure mode & Sanitiser & Validator & Vault \\
 \midrule
-JSON object relay        & \checkmark & Partial & \checkmark \\
-Trailing fabrication     & \checkmark & Partial & \checkmark \\
-Bearer prefix confusion  & \checkmark & Partial & \checkmark \\
-Char-level substitution  & $\times$   & \checkmark & \checkmark \\
-Multi-char corruption    & $\times$   & $\times$   & \checkmark \\
-Abstention / refusal     & $\times$   & $\times$   & \checkmark \\
+JSON object relayed & yes & no & yes \\
+Text appended & yes & no & yes \\
+Prefix confusion & yes & no & yes \\
+One character changed & no & yes & yes \\
+Several characters changed & no & no & yes \\
+Substitution, abstention & no & no & yes \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Ecological Validity}\label{sec:eco_results}
+\textbf{What the logs show.} Between 13 April and 10 July the server received \nMcpToolCalls tool calls on \nMcpLogDays days,
+\nMcpBearerCalls carrying a token; \nMcpValidated have a logged validator outcome. Of these, \nMcpSigOk were intact,
+\nMcpRepaired were corrupted and repaired by the validator, and \nMcpUnrepaired were corrupted and forwarded (\mcpCorruptShare,
+95\% CI \mcpCorruptCi). Before the Vault was deployed, \nMcpCorruptBeforeVault of \nMcpValidatedBeforeVault validated tokens were
+corrupted (\mcpShareBeforeVault, \mcpCiBeforeVault). From 20 May, \nMcpCorruptAfterVault of \nMcpValidatedAfterVault validated
+tokens was corrupted, and that call came from the deliberate switch back to the old client; with the Vault in place, no
+corrupted token reached the server.
 
-The eco arm ($N\!=\!1{,}600$; 16 models $\times$ 100 iterations) is the
-controlled counterfactual for this case study. It used the exact production JWT
-schema (1{,}080-character RS256 Azure AD B2C token) and the verbatim
-318-character \texttt{BearerTokenParam} instruction from the production
-codebase, executed through the production software with Vault protection
-deliberately disabled. An environment variable flag (\texttt{RESEARCH\_RAW\_MODE=true}, commit
-\texttt{2396d5273}, 2026-07-07) bypasses both \texttt{SanitizeBearerToken()}
-and \texttt{JwtValidator}, forwarding the raw LLM output verbatim to the
-downstream API. The production binary is identical in both modes; only the
-runtime environment variable differs, ensuring the treatment and control
-conditions share the same code path and differ solely in the presence or
-absence of Vault interception. This design was necessary because the
-production mitigations are effective enough to mask the underlying failure:
-without deliberately disabling them, the raw \DFR{} is not observable.
-
-The eco arm \DFR{} was 19.9\%, a $+1.9$ percentage point difference from the
-main study ($p\!=\!0.16$, Wilcoxon; not
-significant). The Spearman rank correlation between eco arm and main experiment
-model rankings was $\rho\!=\!0.740$ ($p\!=\!0.001$), confirming that model
-rankings transfer to production conditions.
-
-\subsection{Post-Vault Deployment}\label{sec:post_vault}
-
-Zero JWT authentication failures have been recorded over the 88-day observation
-window from Vault deployment (2026-04-13) through 2026-07-10. Azure Monitor
-metrics record 4{,}774 MCP tool invocations during this window; at the eco
-arm's 19.9\% \DFR{}, approximately 950 would have failed without Vault
-protection. The eco arm (Section~\ref{sec:eco_results}) provides the quantified
-counterfactual on the same production system.
-The post-Vault zero-failure observation is interpreted against that baseline,
-not in isolation. This is a structural result, not a statistical one: the Vault
-eliminates the failure mode by removing the credential from the LLM's inference
-path. The expected post-Vault \DFR{} is not ``lower than 18.0\%'' but exactly
-zero by construction for the byte-relay property: the byte sequence injected
-into each outbound request is identical to the credential stored in the Vault.
-This guarantee does not extend to credential theft, token expiry, revocation,
-or replay attacks, which require independent controls.
+\textbf{Interpretation.} The field rate before the Vault lies within the range of laboratory rates at this token length, which
+supports the relevance of the benchmark, and the validator's repair was incomplete. After deployment, the failure disappeared
+whenever the Vault was in use and returned when the old client was restored. The controlled study establishes the rates; the case
+study adds ecologically valid evidence that the failure occurs in real use and that removing the relay removes it.

@@ -1,145 +1,90 @@
-% Section 5: Reference Architecture
-% Source: context/ICSA_RA_Literature_Review.md §1-8, §12
-% Source: context/Paper_Layout_Plan.md §5
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 5: Reference architecture. No em-dashes.
 
 \section{Reference Architecture}\label{sec:reference_architecture}
 
-\subsection{From Taxonomy to Architectural Requirements}\label{sec:ra_motivation}
+The results lead to three requirements for the architecture (\Contrib{3}). Because every model failed at some rate and neither
+newer models nor prompts removed the failure (\RQ{1}, \RQ{3}), integrity cannot depend on the model (\emph{R1}). Because
+failures include JWT-shaped corruptions that only a reference copy or a signature check reveals, and substitutions that cannot
+be repaired (\RQ{2}), the authoritative copy must be held outside the model (\emph{R2}). Because short random handles were
+relayed without failure, the model can still refer to the credential by reference (\emph{R3}).
 
-The six-outcome taxonomy (Table~\ref{tab:taxonomy}) is not merely a
-measurement scheme; each outcome implies a specific architectural requirement.
-Character-level corruption (\texttt{corrupted}) requires a reference copy for
-verification. Semantic substitution (\texttt{sem\_sub}), where the LLM decodes
-the JWT payload and returns a plausible but cryptographically invalid value, is
-undetectable by format validation, length checking, or bounded Levenshtein
-comparison: the only complete mitigation is to prevent the LLM from processing
-the credential at all. Model refusal (\texttt{refusal}) and abstention
-(\texttt{abstention}) mean the architecture cannot depend on the LLM forwarding
-the credential. The only mechanism that covers all five outcome categories is
-bypassing the LLM for credential relay entirely.
+\subsection{The Credential Interception Vault}\label{sec:ra_type}
+The Credential Interception Vault meets these requirements with one invariant behaviour: \emph{intercept, cache, inject}
+(Figure~\ref{fig:relay}b). When a tool result carries a credential, the Vault removes it before the result reaches the model's
+context, stores it under a fresh random handle, and passes the handle on. When the model writes a tool call that contains the
+handle, the Vault replaces the handle with the stored bytes before the call leaves the host.
 
-\subsection{RA Type and Design Principles}\label{sec:ra_type}
+The design follows three principles. The first, and the one that captures the idea, is a \emph{deterministic shell around a
+probabilistic core}: the model decides what to do, and deterministic code guarantees the operations whose correctness cannot be
+left to chance, in line with the call for deterministic oversight of probabilistic components~\cite{amodei2016concrete}. The
+Vault is that shell for credentials, implemented as an Interceptor~\cite{buschmann2007posa4} in the MCP host. The second
+principle is to pass credentials by reference, not by value. The third is independence from the model: because the Vault sits
+below the inference layer, any model can be swapped in without changing it. The Vault is a facilitation reference
+architecture~\cite{angelov2012framework}, derived empirically~\cite{galster2011empirically} from the evidence in
+Section~\ref{sec:results} and the field observations in Section~\ref{sec:case_study}.
 
-Following Angelov et al.~\cite{angelov2012framework}, we classify the
-Credential Interception Vault as a \emph{Type~2 facilitation-type} reference
-architecture: designed to guide practitioners building privacy-preserving MCP
-agent systems, with voluntary adoption. The architecture is empirically grounded following Galster and
-Avgeriou's~\cite{galster2011empirically} six steps: problem identification
-(Section~\ref{sec:introduction}); evidence collection ($N\!=\!50{,}400$ runs);
-requirement derivation (six-outcome taxonomy, above); architecture proposal
-(this section); validation (eco arm and production, Section~\ref{sec:case_study});
-and documentation (this paper and replication package).
+Figure~\ref{fig:c4} shows the container view. Inside the system boundary are six containers: the decision-making agent (the MCP
+client, which sees only handles), an optional tool schema aggregator, an optional inference coordinator, the credential-bearing
+tool, the Vault and the authenticated tool. Outside are the service consumer, the LLM inference provider, which never receives a
+credential, and the protected resource. Only the Vault is fixed, and Table~\ref{tab:variation} lists the variation points and
+how to choose among their variants.
 
-The architecture rests on three design principles:
+\input{figures/fig_c4}
 
-\textbf{P1: Deterministic Shell, Probabilistic Core.}
-The LLM (the probabilistic core) reasons about intent and selects tool
-invocations. The Vault (the deterministic shell) executes credential injection
-with correctness guarantees independent of the LLM's inference quality. This
-embodies what Amodei et al.~\cite{amodei2016concrete} identify as a necessary
-property of safe AI systems: deterministic oversight of probabilistic
-components. The Vault instantiates the Interceptor pattern from
-POSA~\cite{buschmann2007posa4} and is consistent with the decide/execute
-separation in Li et al.'s ACE architecture~\cite{li2026ace}.
+\begin{table}[t]
+\caption{Variation points of the architecture and how to choose a variant.}\label{tab:variation}
+\begin{tabular}{p{0.27\columnwidth}p{0.63\columnwidth}}
+\toprule
+Variation point & Variants and selection \\
+\midrule
+Vault location & In the MCP host by default (one trust boundary, no network hop); in a gateway when several hosts share credentials. \\
+Credential source & Local signing service, identity provider or user device: any tool whose result schema marks a field as a credential. \\
+Credential detection & Declared in the tool schema (preferred), or a pattern match on JWT shape as a fallback. \\
+Handle scope & Per session (default) or per task; shorter scopes limit replay. \\
+Injection point & Every outgoing call that carries a handle. Calls to tools not allowed to receive the credential are rejected. \\
+LLM and coordinator & Any model or provider, including local models where data must stay on the user's hardware. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\textbf{P2: Credentials by Reference, Not by Value.}
-The LLM never receives the raw credential. It receives an opaque reference
-handle that carries no information about the credential's content. The Vault
-resolves the handle to the cached credential at injection time.
+\subsection{Properties and comparison}\label{sec:security}
 
-\textbf{P3: Model-Agnostic Guarantee.}
-The correctness guarantee holds regardless of which LLM is in use. The Vault
-operates at the MCP middleware layer, below the inference layer; swapping the
-underlying model requires no changes to the Vault.
+\textbf{Integrity.} The bytes injected are the bytes cached, so relay errors of the kind measured in Section~\ref{sec:results}
+cannot occur. This is a property of the design, not a measured rate. The model must still relay the handle, and the
+handle-relay experiment found that reliable (no failures in \nEFive runs).
 
-\subsection{Architecture Overview}\label{sec:c4}
+\textbf{Confidentiality.} The credential never reaches the inference provider. This matters when a token is personal data and
+the provider is in another jurisdiction~\cite{gdpr2016}, and it also means the credential cannot be exfiltrated by prompt
+injection~\cite{greshake2023prompt}.
 
-Figure~\ref{fig:c4} presents the C4 container-level
-view~\cite{brown2018c4}.\footnote{The label \emph{C4} here denotes the
-four-level container-diagram notation of Brown~\cite{brown2018c4}; it is
-unrelated to the contribution identifier \Contrib{4} used in
-Sections~\ref{sec:introduction} and~\ref{sec:conclusion}.}
-The system boundary contains five
-containers. The \emph{Credential Interception Vault} (centre, bold) is the
-architectural invariant: its intercept-cache-inject behaviour is fixed across
-all instantiations. All other containers are variability points
-(\texttt{[VP]}) that differ across deployments. The trust boundary (dashed)
-encloses the Vault and, in privacy-critical deployments, the
-Credential-Bearing Tool; credentials never cross this boundary to
-untrusted environments.
+\textbf{Handle binding.} A handle is a random value that is valid only in the session's store. It is created at interception
+and bound to the session, resolved for each outgoing call, and expired when the session ends or is invalidated. Outside that
+store it resolves to nothing, and an expired or unknown handle makes the call fail rather than send a stale or empty token, so
+replaying a handle in another session fails by construction.
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.99\textwidth]{figures/fig03_c4_container.png}
-  \vspace{-4pt}\caption{Container-level view of the Credential Interception Vault
-  reference architecture. The Vault (centre, red) is the invariant.
-  Blue elements are variability points \texttt{[VP]}; grey elements are
-  external actors/systems.
-  Handle security model: see Section~\ref{sec:security}.}
-  \label{fig:c4}
-\end{figure*}
+\textbf{Cost and scope.} Each relay costs one in-memory lookup, and because handles are session-scoped, hosts scale
+horizontally. The pattern applies to any agent runtime that can intercept tool results before they enter the model's context,
+not only MCP, and in multi-hop chains each hop intercepts independently.
 
-The five containers are the \emph{Decision-Making Agent} (MCP client, uses
-only opaque handles); the \emph{Credential Interception Vault} (intercepts,
-caches, and injects credentials); the optional \emph{Tool Schema Aggregator};
-the \emph{Credential-Bearing Tool}~\texttt{[VP]}; and the \emph{Authenticated
-Tool}~\texttt{[VP]}. External actors are the Service Consumer, LLM Inference
-Provider (receives only handles, never raw credentials), and Protected
-Resource~\texttt{[VP]}.
+\textbf{Limits.} The Vault does not address token theft at rest, expiry, revocation or replay of the token itself, which remain
+the job of the identity infrastructure.
 
-\subsection{Intercept-Cache-Inject Sequence}\label{sec:sequence}
+\textbf{Related designs.} Table~\ref{tab:tradeoffs} compares the Vault with designs that also keep values away from the model.
+Its novelty is not reference passing itself, which these designs share, but its motivation and evidence: the integrity of a value
+the model would otherwise have to copy, and a measured failure rate showing that the copy is unreliable. The comparison is
+analytical, because an empirical comparison of these designs was outside the evidence available to us.
 
-Figure~\ref{fig:sequence} shows the runtime behaviour. The Vault
-intercepts the credential-bearing tool result before it enters the LLM context
-(\emph{intercept}), caches it under a fresh opaque handle (\emph{cache}), and
-returns only the handle to the agent. When the agent issues a downstream tool
-call, the Vault resolves the handle and injects the credential into the tool
-arguments (\emph{inject}). No LLM re-encoding occurs between cache and injection.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.75\textwidth]{figures/fig04_sequence.png}
-  \vspace{-4pt}\caption{Intercept-cache-inject sequence for one credential relay cycle.
-  The credential never enters the LLM context window. Steps 5--6 (red):
-  intercept and cache. Steps 10--12 (green): resolve and inject.}
-  \label{fig:sequence}
-\end{figure*}
-
-\subsection{Security and Privacy Properties}\label{sec:security}
-
-\textbf{Confidentiality.} The credential never enters the LLM context window
-and is never transmitted to the LLM inference provider. In deployments where
-the provider is in a different jurisdiction and the credential constitutes
-personal data (e.g., a user-specific bearer token), this property aligns with
-GDPR Article~44 cross-border transfer restrictions~\cite{gdpr2016}.
-
-\textbf{Integrity.} The cached credential is the authoritative copy.
-Downstream injection is byte-for-byte identical to the cached original:
-Levenshtein distance equals zero by construction, not by probabilistic
-suppression. Cryptographic signature verification at the Protected Resource
-succeeds with probability~1.0.
-
-\textbf{Availability and concurrency.} The Vault runs in-process; network
-partitions cannot interrupt injection. Handles are session-scoped UUIDs,
-enabling stateless horizontal scaling.
-
-\textbf{Handle security model.} Each handle is a cryptographically random
-session-scoped UUID that carries no information about the credential's
-content; an attacker who obtains a handle cannot derive the credential from
-it. The handle lifecycle is: (i)~\emph{created} at intercept time and bound
-to the current session; (ii)~\emph{resolved} exactly once per downstream
-tool call; (iii)~\emph{expired} on session close or explicit invalidation,
-after which the handle resolves to null and injection fails safe (the tool
-call is rejected rather than forwarding a stale or empty credential).
-Cross-session replay is rejected by construction: a handle UUID is absent
-from a new session's store and therefore cannot be resolved. The trust
-assumption is that the Vault runs within the local process trust boundary;
-credentials and handles never cross that boundary to untrusted environments.
-
-\textbf{Performance and interoperability.} The intercept-inject cycle adds one
-in-memory lookup per relay event (sub-millisecond). The pattern is
-protocol-agnostic and applies to any framework interposing tool-call results
-before LLM context injection (LangChain, AutoGen, and similar runtimes);
-each hop in a multi-hop chain intercepts independently.
+\begin{table}[t]
+\caption{Related designs that keep values away from the model.}\label{tab:tradeoffs}
+\begin{tabular}{p{0.24\columnwidth}p{0.66\columnwidth}}
+\toprule
+Design & Main aim and trade-off relative to the Vault \\
+\midrule
+Dual LLM~\cite{willison2023dualllm} & Isolates injected content with a quarantined model and named variables; needs two models and an orchestrator. \\
+CaMeL~\cite{debenedetti2025camel} & Runs a plan in an interpreter with capabilities; stronger guarantees, larger change to the agent. \\
+Phantom token~\cite{curity2024phantom} & Gives clients an opaque token and resolves the real one at a gateway; same idea at the network edge. \\
+Secret injection~\cite{hashicorp2024vault} & Infrastructure fetches secrets at run time; suits static secrets, not tokens created in the tool chain. \\
+Vault (this paper) & Relay integrity inside the MCP host; a small change that covers tokens created during the session. \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,6 +1,6 @@
 @echo off
 REM ═══════════════════════════════════════════════════════════════
-REM  build.bat — Full LaTeX build for ICSA 2027 paper
+REM  build.bat — Full LaTeX build for EASE 2027 paper
 REM  Usage: build.bat [clean]
 REM  - No args: full 4-pass build (pdflatex → bibtex → pdflatex × 2)
 REM  - clean:   remove all generated files

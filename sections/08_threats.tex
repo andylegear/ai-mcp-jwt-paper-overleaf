@@ -1,44 +1,28 @@
-% Section 8: Threats to Validity
-% Source: context/Discussion_and_Conclusions.md §D9
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 8: Threats to validity. No em-dashes.
 
 \section{Threats to Validity}\label{sec:threats}
 
-\textbf{Construct validity.}
-The binary \DFR{} metric does not capture corruption severity, but RSA
-verification is itself binary (any distance $>0$ is fatal), making the metric
-appropriate. Synthetic JWTs may under-represent real-world complexity; the eco
-arm mitigates this by running with the exact production schema
-($\sim$1{,}080~chars, RS256 Azure AD B2C) and obtaining
-\DFR{}~=~19.9\%, statistically indistinguishable from the synthetic result.
+\textbf{Construct validity.} \DFR counts any deviation as a failure; this matches signature verification, which accepts only
+exact tokens. It merges failures to relay with failures to call the tool; we therefore also report failures given a relayed
+value and, for December, given a tool call. Synthetic HMAC tokens differ from production RS256 tokens; the eco arm used the
+production schema, instruction and token length and preserved model rankings, but it ran on the research harness, not on the
+production software.
 
-\textbf{Internal validity.}
-Experiments used direct provider API calls; identical corruption patterns
-across six independent provider SDKs make a middleware artifact implausible.
-All models were accessed under pinned version identifiers during a fixed
-collection window of 3--7~July~2026; any residual within-study drift is
-accounted for by the GEE clustering structure. Provider back-end updates
-between study start and end could introduce uncontrolled variance; the fixed
-collection window and version pinning limit but do not eliminate this risk.
-The tokenisation hypothesis is the most parsimonious explanation for the
-observed length-gating pattern; alternative mechanisms (tool-call
-serialisation artefacts, provider SDK transforms, safety-layer rewrites)
-have not been experimentally ruled out. Causal attribution is out of scope
-for this study, whose primary contribution is demonstrating that the problem
-exists at meaningful scale and that an architectural bypass eliminates it.
+\textbf{Internal validity.} Requests went directly to provider APIs with the same harness in both periods. Providers changed
+their APIs between July and December, removing or renaming parameters; we reproduced the July requests where the API allowed and
+recorded each change, but some December models could not be run with a temperature, and reasoning settings were not recorded in
+July. Provider-side updates during a collection window cannot be excluded. Possible mechanisms (tokenisation, tool-call
+serialisation, safety layers) were not tested.
 
-\textbf{External validity.}
-The 16 models cover eight tiers and six providers but do not represent
-the full model landscape; new models may exhibit different failure profiles.
-The eco arm's $\rho\!=\!0.740$ rank correlation supports transfer to at least one
-production deployment; generalisation to other credential types or schemas
-requires future work (Section~\ref{sec:discussion}).
-Per-model eco breakdowns are in the replication package.
+\textbf{External validity.} The \nModelsAll models were chosen by a stated rule, not sampled, and flagships ran fewer
+iterations. The L1 and L2 tasks and the matched-prompt and handle-relay experiments are our own designs; other tool schemas,
+languages and agent
+frameworks may give different rates. Only JWTs were tested. The case study is the setting in which the architecture originated;
+its logs come from one deployment used with real clients and do not record client or model, so the attribution of the single
+corrupted call after 20 May to the rollback test rests on the developers' account. We did not measure how often public MCP
+servers relay credentials through the model.
 
-\textbf{Conclusion validity.}
-Multiple comparisons across 16 models inflate Type~I error; all pairwise
-comparisons are corrected by Benjamini-Hochberg at FDR~=~0.05. The primary
-inference (\DFR{} $> 0$\% across all models) is a single test with effectively
-unlimited power at $N\!=\!50{,}400$. The analysis plan was pre-registered
-before data collection to reduce observer bias.
+\textbf{Conclusion validity.} We used the model as the unit for comparisons, corrected pairwise tests, chose tests after
+checking dispersion, exchangeability and the shape of model-level differences, and report equivalence tests next to difference
+tests. The protocol was fixed and documented before data collection but not registered publicly; deviations are listed in
+Section~\ref{sec:deviations}.

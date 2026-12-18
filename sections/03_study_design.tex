@@ -1,166 +1,146 @@
-% Section 3: Study Design
-% Source: context/Empirical Evaluation Design (full)
-% Source: context/Statistical Analysis Plan (full)
-% Source: context/Paper_Layout_Plan.md §3
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 3: Study design. No em-dashes.
 
 \section{Study Design}\label{sec:study_design}
 
-The goal is to establish that JWT relay corruption is systematic
-(not model-specific), to quantify the limits of prompt-based mitigation, and to
-validate an architectural solution in production. A controlled
-experiment~\cite{shull2008guide} measures prevalence and effect sizes; an industrial case
-study~\cite{runeson2009case} provides contextual validation. The ecological
-validity arm bridges the two using production artifacts within the controlled
-framework.
+\subsection{Study type}\label{sec:study_type}
+This is a benchmarking study~\cite{ralph2020empirical} of LLMs as relay components, run as a controlled experiment on a
+frozen harness~\cite{shull2008guide,kitchenham2001guidelines}. It has a longitudinal element, because the same design was
+applied to two model populations six months apart, and it is complemented by an observational field case
+study~\cite{runeson2009case}. The unit of analysis is the model: we report per-model rates first and compare conditions at
+the model level, and individual runs are the unit only within a model. We followed published guidance for empirical studies
+involving LLMs~\cite{verdecchia2025notes}. The protocol (factors, levels, iterations, outcome classes and primary analyses) was
+fixed and written down before each data collection, but it was not registered publicly. Figure~\ref{fig:methodology}
+summarises the design.
 
-The study follows Verdecchia and Bogner~\cite{verdecchia2025notes} and
-Kitchenham et al.~\cite{kitchenham2001guidelines}.
-Sections~\ref{sec:objects}--\ref{sec:analysis_plan} describe the experiment;
-Section~\ref{sec:case_study} presents the case study design and findings
-together~\cite{runeson2009case}. Figure~\ref{fig:methodology} summarises the
-overall process flow, from JWT generation through the main experiment and
-ecological validity arms to statistical analysis; the industrial case study
-(dashed, external) supplies the production tool schema that grounds the
-ecological validity arm.
+\input{figures/fig_method}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.75\textwidth]{figures/fig00_methodology_flow.png}
-  \vspace{-4pt}\caption{Overall methodology process flow. Blue stages are
-  common pipeline steps; grey stages are the two experimental arms. The
-  dashed box denotes the industrial case study (Section~\ref{sec:case_study}),
-  an external, production system that supplies the tool schema grounding the
-  ecological validity arm.}
-  \label{fig:methodology}
-\end{figure*}
+\subsection{Objects: synthetic tokens}\label{sec:objects}
+Each run uses a fresh JWT generated with PyJWT, signed with a fresh HMAC-SHA256 secret, with a random payload (UUID,
+timestamp, user identifier and nested claims). Synthetic tokens rule out training-data contamination and allow signature
+verification as a second check. Tokens come in five length tiers (Table~\ref{tab:tiers}). The tiers were designed for 200 to
+1{,}400 characters, but the generated lengths were 341 to 1{,}411 characters, and the tier named \emph{short} is longer than
+\emph{medium low}, so we report tiers by their actual length. A production RS256 token of the case study has about 1{,}080
+characters.
 
-\subsection{Experimental Objects}\label{sec:objects}
+\input{generated/tab_tiers}
 
-The experimental objects are synthetic JWTs generated per-run using
-\texttt{PyJWT} with a fresh HMAC-SHA256 secret and a randomised payload
-containing a UUID, Unix timestamp, user identifier, and nested JSON claims.
-Two design decisions motivate synthetic rather than real tokens. First, real
-JWTs from known systems risk appearing in LLM training data, introducing a
-contamination threat that synthetic tokens eliminate. Second, synthetic tokens
-allow cryptographic signature verification as an independent ground-truth check
-on corruption measurement.
+\subsection{Subjects: models}\label{sec:subjects}
+The July study (16 models) covered nine strands: mid-tier and low-cost models of the three largest providers, a reasoning
+model, two Chinese and two European models, a legacy baseline, two Claude Sonnet and two Gemini generations, and one local
+model run on our own hardware. In December we applied a fixed rule to the same strands: the newest generally available
+tool-calling model of each provider and strand on 16 December 2026 (nine models), plus the three providers' flagship models
+(Table~\ref{tab:models_dfr}). Flagships ran 30 instead of 100 iterations per cell to bound cost (900 instead of 3{,}000 main
+runs). Six providers are represented.
 
-JWTs are generated at five length tiers (Table~\ref{tab:jwt_tiers}) to test
-the relationship between credential length and defect rate.
+\subsection{Factors and runs}\label{sec:variables}
+The main arm varies four factors. Each one represents a choice that a team building an agent makes, or a condition its
+deployment meets, so its effect tells practitioners whether that choice can manage the risk:
+\begin{itemize}
+  \item \emph{Length tier} (five levels, Table~\ref{tab:tiers}): tokens differ in length between identity providers and
+    signature algorithms.
+  \item \emph{Context depth}: about 100, 1{,}500 or 3{,}000 tokens of earlier conversation before the relay, to test whether
+    the token's distance from the call matters.
+  \item \emph{Prompt level}: L1 is a bare request to copy the token; L2 is a realistic agent task (acquire a token, then place
+    an order) in which the relay is implicit.
+  \item \emph{Temperature}: 0.0 (most deterministic) and 0.7 (a common default). \tempModelsAll models accepted the parameter;
+    the others ignore or reject it and ran at their fixed setting.
+\end{itemize}
+L2 ran every combination of the factors (a \emph{cell}) with 100 iterations per cell, 3{,}000 runs per model (flagships 900).
+L1 ran 150 runs per model at one context depth and temperature. Table~\ref{tab:runs} lists all runs.
 
 \begin{table}[t]
-\centering
-\small
-\vspace{-4pt}\caption{JWT length tiers.}
-\label{tab:jwt_tiers}
-\begin{tabular}{@{}llp{3.8cm}@{}}
+\caption{Runs per block and period.}\label{tab:runs}
+\begin{tabular}{lrrr}
 \toprule
-\textbf{Tier} & \textbf{Target} & \textbf{Rationale} \\
+Block & July & December & Total \\
 \midrule
-Short        & $\sim$200 chars & Minimal realistic JWT  \\
-Medium low   & $\sim$300 chars & Below-typical; tests early-onset corruption \\
-Medium       & $\sim$500 chars & Typical production JWT \\
-Long         & $\sim$900 chars & Complex claims (e.g., role arrays) \\
-Very long    & $\sim$1{,}400 chars & Upper extreme; production RS256 token ($\sim$1{,}080 chars) falls in this tier \\
+Main arm, L2 & \nJulyMainLTwo & \nCtwoMainLTwo & \nAllMainLTwo \\
+Main arm, L1 & \nJulyMainLOne & \nCtwoMainLOne & \nAllMainLOne \\
+Eco arm (production schema) & \nJulyEco & \nCtwoEco & \nAllEco \\
+Matched-prompt experiment & -- & \nCtwoEcoMatched & \nAllEcoMatched \\
+Handle-relay experiment & -- & \nCtwoHandle & \nAllHandle \\
+\midrule
+Total & & & \nRunsAllBlocks \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Experimental Subjects}\label{sec:subjects}
+\subsection{Controls}\label{sec:controls}
+Four additional blocks isolate effects that the main arm cannot separate.
 
-Sixteen LLMs were selected across eight tiers (Table~\ref{tab:models}) to
-provide broad coverage of the 2026 frontier landscape. The selection follows
-current guidelines for empirical SE studies involving
-LLMs~\cite{verdecchia2025notes}, requiring commercial frontier models,
-open-source baselines, and longitudinal pairs (two Claude Sonnet generations,
-two Google Gemini generations) to test whether model-generation advancement
-reduces corruption. Chinese and European frontier models are included because
-different training corpora may produce tokenisers with different Base64url
-segmentation behaviour.
+\textbf{Eco arm.} The \emph{ecological validity} arm bridges the controlled study and the case study. It keeps the main
+experiment's harness and direct provider API calls, but replaces the neutral task with the production one: the tool schema
+copied verbatim from the case-study MCP server (a parameter named \texttt{bearerToken}, production tool names and
+descriptions, and the token delivered inside a JSON object), and the verbatim 318-character parameter description, which says
+that the token must be copied exactly because any changed character fails the RSA signature check with a 403 error. The token
+is synthetic but has the production length (1{,}080 characters). The production software itself was not in the loop.
 
-\begin{table*}[t]
-\centering
-\small
-\vspace{-4pt}\caption{Model taxonomy. All models were API-version pinned at the start of
-data collection. Tier codes: WF=Western Frontier, CE=Cost-Efficient,
-R=Reasoning, CF=Chinese Frontier, EF=European Frontier, LB=Legacy Baseline,
-SL=Sonnet Longitudinal, GL=Google Longitudinal, LO=Local/Open-weight.}
-\label{tab:models}
-\setlength{\tabcolsep}{6pt}
-\begin{tabular}{@{}lll@{\qquad\qquad}lll@{}}
+\textbf{Matched prompts (December).} The eco arm changes vocabulary and instruction together. This experiment
+separates them in a 2$\times$2 design: neutral or production vocabulary in the tool schema, crossed with a plain or a critical
+relay instruction, with 990 runs per combination over the twelve December models and the production token length.
+
+\textbf{Handle-relay experiment (December).} The same L2 task, but the tool returns a 28-character random handle instead
+of a JWT, to test whether relaying a short opaque reference is reliable.
+
+\textbf{Matched cells.} L1 ran only at one context depth and temperature, so L1 and L2 are compared only on the cells that both
+contain, that is, the same model, token length, context depth and temperature. The eco arm is likewise compared with the main
+arm's cells for the same model at the same token lengths.
+
+\subsection{Outcomes}\label{sec:outcomes}
+Each run is classified as \emph{exact match} or one of five failures: \emph{corrupted} (a JWT-shaped value that differs from
+the original; severity measured by Levenshtein distance, the number of characters changed, and by which segment changed),
+\emph{truncated} (a prefix of the token), \emph{semantic substitution} (a non-empty value that is not JWT-shaped, such as an
+identifier decoded from the payload or a description of the token), \emph{abstention} (no value relayed) and \emph{refusal}
+(the model declines). Table~\ref{tab:taxonomy} lists what each class implies for a design. For December runs we also record
+whether the model made the tool call at all.
+
+\begin{table}[t]
+\caption{Outcome classes and what each implies for an architecture (failure taxonomy, \Contrib{1}).}\label{tab:taxonomy}
+\begin{tabular}{p{0.25\columnwidth}p{0.65\columnwidth}}
 \toprule
-\textbf{Model} & \textbf{Tier} & \textbf{Provider} &
-\textbf{Model} & \textbf{Tier} & \textbf{Provider} \\
+Outcome & Detectability and design implication \\
 \midrule
-Claude Sonnet 5       & WF & Anthropic  & Mistral Large 3       & EF & Mistral \\
-Gemini 3.5 Flash      & WF & Google     & Mistral Small 4       & EF & Mistral \\
-GPT-5.4-mini          & CE & OpenAI     & GPT-4o (pinned)       & LB & OpenAI \\
-Claude Haiku 4.5      & CE & Anthropic  & Claude Sonnet 4.5     & SL & Anthropic \\
-Gemini 3.1 Flash-Lite & CE & Google     & Claude Sonnet 4.6     & SL & Anthropic \\
-o4-mini               & R  & OpenAI     & Gemini 3 Flash        & GL & Google \\
-DeepSeek V3           & CF & DeepSeek   & Gemini 2.5 Flash      & GL & Google \\
-GLM-4 Flash           & CF & Zhipu AI   & Gemma 4 E4B           & LO & Ollama \\
+Exact match & No action needed. \\
+Corrupted & JWT-shaped, so format checks pass. Only a signature check or reference copy reveals it, and repair is possible only for single-character changes. \\
+Truncated & Fails a length check and cannot be repaired. \\
+Semantic substitution & Fails a format check; the original cannot be recovered from the output. \\
+Abstention & No value to forward, so the call cannot proceed. \\
+Refusal & As abstention: the design cannot rely on the model to forward the credential. \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 
-\subsection{Variables}\label{sec:variables}
+\subsection{Analysis}\label{sec:analysis_plan}
+The analysis answers three kinds of question, and we chose each method after checking how the data are distributed.
 
-\textbf{Independent variables.}
-The experiment uses a mixed factorial design:
-(1)~JWT length tier (5~levels: short, medium-low, medium, long, very-long);
-(2)~context depth (3~levels: shallow~$\sim$100 tokens, medium~$\sim$1{,}500,
-    deep~$\sim$3{,}000 tokens);
-(3)~prompt ecological level (2~levels: L1, L2);
-and (4)~temperature ($T\!=\!0.0$ and $T\!=\!0.7$).
-L2 was run at all factor combinations (100 iterations per cell); L1
-at a single temperature and medium context depth to bound cost.
-The 15 API-hosted models each completed 3{,}000 L2 target runs; Gemma~4~E4B
-(Ollama local) completed 3{,}000 L2 runs, yielding 48{,}000 total L2 runs
-(100\% of the 48{,}000 API-model target).
-L1 contributed 2{,}400 runs (16 models $\times$ 150 iterations across five
-JWT-length tiers, single temperature, medium context depth), bringing the
-combined main-arm total to 50{,}400. With the eco arm ($N\!=\!1{,}600$;
-Section~\ref{sec:eco_arm}), the overall study comprises 52{,}000 completed
-runs.
+\emph{How often does each model fail?} Each model's \DFR is a proportion, reported with a 95\% confidence interval (CI)
+computed with the Clopper-Pearson method, which is exact for proportions and remains valid when rates are close to 0\% or
+100\%. To ask whether two models differ, we use Fisher's exact test and correct for the 378 comparisons with the
+Benjamini-Hochberg procedure.
 
-\textbf{Dependent variables.}
-The primary outcome is the \emph{Defect/Failure Rate} (\DFR{}): a binary
-indicator coded 1 if the output does not byte-for-byte match the input JWT. For
-corrupted runs, we compute the Levenshtein distance to measure severity and the
-Segment Corruption Rate (SCR) per JWT segment (header, payload, signature).
-Cryptographic signature verification provides an independent ground-truth check.
+\emph{Do length, context and temperature change the rate?} Failures cluster within models: about a fifth of the models are
+more variable across cells than a simple binomial model predicts. We therefore compare conditions within each model and then
+combine. Effects are reported as odds ratios (OR), the factor by which a condition multiplies the odds of failure (OR~1 means no
+effect). For length we use the Mantel-Haenszel OR stratified by model, with the Robins-Breslow-Greenland
+interval~\cite{robins1986mh}. For several factors at once we use generalised estimating equations (GEE), a regression that
+accounts for runs of the same model being correlated.
 
-Outcomes are classified into six mutually exclusive categories
-(Table~\ref{tab:taxonomy}, Section~\ref{sec:rq2}). \textit{Semantic
-substitution} is assigned when the output contains no dot-separated
-Base64url triplet but is non-empty (UUID extraction, JSON expansion,
-claim-value repetition). The replication package contains verbatim
-prompt templates, API model identifiers, SDK versions, tool schemas, request/response extraction, and error-handling
-logic.
+\emph{Do prompts change the rate, and by how much at most?} For each model we compute the difference between two conditions,
+and test whether these differences are centred on zero with the Wilcoxon signed-rank test, which does not assume normality;
+the differences are skewed. Failing to find a difference does not show that there is none, so we also test
+\emph{equivalence}: whether the difference is confidently smaller than a margin we consider practically irrelevant, here
+$\pm$\tostMargin percentage points (pp). We use two one-sided tests (TOST~\cite{lakens2017equivalence}) with a 90\% CI, report the
+smallest margin at which equivalence would hold, and confirm each conclusion with bootstrap intervals and a sign test.
 
-\subsection{Ecological Validity Arm}\label{sec:eco_arm}
-
-To test whether prompt-engineering mitigations can close the gap under
-production conditions, we conduct an ecological validity arm ($N\!=\!1{,}600$;
-16 models $\times$ 100 iterations) using the exact JWT schema and the
-verbatim 318-character \texttt{BearerTokenParam} tool instruction from the
-production codebase (Section~\ref{sec:case_study}), which names the RSA
-mechanism and warns that any single changed character produces a 403~error.
-A \texttt{RESEARCH\_RAW\_MODE} flag bypasses production mitigations.
-The pre-specified test is Spearman's $\rho$ between eco arm and main
-experiment model rankings.
-
-\subsection{Analysis Plan}\label{sec:analysis_plan}
-
-Between-model inference uses Generalised Estimating Equations (GEE) with
-logistic link, binomial family, and exchangeable working correlation, clustered
-at the (model, cell) level. GEE estimates population-average effects and is
-robust to correlation misspecification via the sandwich variance
-estimator~\cite{kitchenham2001guidelines}. Per-model \DFR{} estimates use
-Clopper-Pearson exact binomial 95\% confidence intervals. Pairwise comparisons
-use Benjamini-Hochberg FDR correction at $\alpha\!=\!0.05$. The eco arm uses
-Spearman's $\rho$ for rank correlation and Mann-Whitney~$U$ for the vocabulary
-effect test.
+\subsection{Deviations from the protocol}\label{sec:deviations}
+None of the following changes the headline results (per-model rates, the length effect and the absence of a prompt effect);
+they change how some comparisons are made or reported.
+\begin{itemize}
+  \item The July mitigation analysis compared the eco arm with the pooled main rate; we now compare it with the same models at
+    the same token length.
+  \item The equivalence margin and the distribution checks were added after the July analysis.
+  \item Provider APIs changed between July and December (parameters removed or renamed). The December runs reproduce the July
+    requests where possible, and every change is recorded in the archive.
+  \item The July confidence interval for the Mantel-Haenszel OR was computed incorrectly and is replaced; the estimate itself
+    and its significance are unchanged.
+\end{itemize}

@@ -1,25 +1,23 @@
-% Section 9: Conclusion
-% Source: context/Discussion_and_Conclusions.md §D11
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 9: Conclusion. No em-dashes.
 
 \section{Conclusion}\label{sec:conclusion}
 
-LLM credential relay corruption is not an edge case. Across 50{,}400 main-arm runs
-with 16 frontier models, the JWT defect rate was 18.0\% (range 0.5--99.8\%;
-12.5\% excluding Mistral Large~3), with no model achieving zero corruption.
-The eco arm confirmed a residual \DFR{} of 19.9\% under the most explicit
-production instruction ($p\!=\!0.16$). The Credential Interception Vault
-eliminates the failure by removing the credential from inference; zero
-authentication failures have been recorded since deployment.
+The answer to the question in our title is no. Across \nModelsAll LLMs, six providers, two periods and \nRunsAllBlocks runs, not
+one model relayed a JSON Web Token verbatim every time (\RQ{1}, \Contrib{1}). The typical model failed in \dfrMedianModelAll of
+runs and rates ranged from \dfrModelMin to \dfrModelMaxExclOutlier per model (one outlier failed almost always). They did
+not improve as models were updated, rose steeply with token length (\RQ{2}), and were not removed by an explicit production-grade
+instruction (\RQ{3}, \Contrib{2}). Most failures are near-misses that look correct to a person and to a format check, and are fatal to a signature
+check. For practitioners, the conclusion is unusually definitive: a signed credential must not be relayed through model output,
+however capable the model. The remedy is equally clear. Short opaque handles were relayed without a single failure, so an agent
+that keeps the credential in deterministic code and lets the model refer to it removes the failure by construction: a
+deterministic shell around a probabilistic core (\Contrib{3}). In the
+deployment where this Credential Interception Vault first appeared, \mcpShareBeforeVault of validated tokens were corrupted
+before it was deployed and none while it was in use.
 
-The seven contributions (Section~\ref{sec:introduction}) span empirical
-characterisation (\Contrib{1}--\Contrib{4}), the Credential Interception Vault
-RA (\Contrib{5}), industrial validation (\Contrib{6}), and an open replication
-package (\Contrib{7}).
-
-Credential lengths are increasing~\cite{barker2020nistkeys,nist2024pqc},
-deepening the corruption risk. The Vault provides a principled, model-agnostic,
-and empirically validated answer. For practitioners building MCP tool chains:
-do not relay credentials exceeding $\sim$200 characters through LLM inference;
-intercept them deterministically at the middleware layer.
+The problem will grow before it shrinks. Post-quantum signature schemes standardised for the coming migration produce
+signatures of 2{,}420 bytes (ML-DSA-44)~\cite{nist2024pqc} to 7{,}856 bytes and more (SLH-DSA)~\cite{nist2024slhdsa}; encoded in a
+token, that is several times longer than the longest token we tested, and failure rates rose with every step in length. Until verbatim reproduction of long opaque
+strings is solved inside the models themselves, an architectural intervention such as the Vault is not an optimisation but a
+necessity. For the field, the study adds a caution that reaches beyond credentials: a capability that providers neither optimise
+nor report can change with every release, and only per-model, repeated measurement will show it. Future work should test the
+mechanism, other kinds of exact values, other agent frameworks, and how often deployed MCP servers relay credentials by value.

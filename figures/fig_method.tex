@@ -1,0 +1,25 @@
+% Figure: study design overview (R1.17: text at caption size or larger).
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, text width=#1, inner sep=3pt, fill=blue!6},
+  box/.default=22mm,
+  arr/.style={-{Stealth[length=1.8mm]}, thick}]
+\node[box=24mm] (gen) at (0,0) {Synthetic JWTs\\5 length tiers\\(341--1{,}411 chars)};
+\node[box=24mm] (mod) at (0,-1.3) {28 models\\July (16) and\\December (12)};
+\node[box=31mm, fill=gray!12] (main) at (3.6,0.45) {Main factorial arm\\L1, L2 $\times$ tier $\times$ context $\times$ temp.\\\nRunsMainAll runs};
+\node[box=31mm, fill=gray!12] (ctl) at (3.6,-1.05) {Controls\\eco arm (\nAllEco)\\matched prompts (\nAllEcoMatched)\\handle relay (\nAllHandle)};
+\node[box=31mm] (out) at (3.6,-2.45) {Outcome per run: exact match\\or one of five failure classes};
+\node[box=24mm] (ana) at (0,-2.45) {Model-level analysis\\intervals, odds ratios,\\equivalence tests};
+\node[box=55mm, fill=orange!10, dashed] (cs) at (1.8,-3.35) {Field case study: server logs of a live deployment};
+\draw[arr] (gen) -- (main); \draw[arr] (mod) -- (main.west); \draw[arr] (gen.east) -- (ctl.west); \draw[arr] (mod) -- (ctl);
+\draw[arr] (main.east) -- ++(0.25,0) |- (out.east);
+\draw[arr] (ctl) -- (out); \draw[arr] (out) -- (ana);
+\end{tikzpicture}
+\Description{Flow chart of the study. Synthetic tokens in five length tiers and 28 models feed a main factorial arm and three
+controls (production-schema arm, matched-prompt experiment, handle relay). Every run is classified as exact match or one of
+five failure classes and analysed at the model level. A separate field case study uses server logs of a live deployment.}
+\caption{Study overview. Counts are runs. The field case study is observational and separate from the controlled runs.}
+\label{fig:methodology}
+\end{figure}

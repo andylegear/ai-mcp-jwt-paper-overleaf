@@ -1,103 +1,55 @@
-% Section 1: Introduction
-% Source: context/Research_Questions_and_Contributions.md (GQM, 5 RQs, 7 contributions)
-% Source: context/Paper_Layout_Plan.md §1 (structure notes)
-% Source: context/Project Context_ LLM JWT Corruption in MCP Tool Chains.md §1-2 (problem statement)
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 1: Introduction. No em-dashes.
 
 \section{Introduction}\label{sec:introduction}
 
-The Model Context Protocol (MCP)~\cite{anthropic2024mcp} is increasingly used to
-connect Large Language Models (LLMs) with external tools and
-services~\cite{guo2025measurement,nsa2026mcp}. In a typical deployment, an LLM
-orchestrator selects tools and produces structured calls whose arguments may
-carry values from one tool invocation to the next. This arrangement is useful
-for multi-step workflows, but it can place an LLM on a path that was
-traditionally handled by deterministic software components.
+The Model Context Protocol (MCP)~\cite{anthropic2024mcp} connects Large Language Models (LLMs) to external tools, and it is
+now widely deployed~\cite{guo2025measurement,nsa2026mcp}. In an MCP tool chain the model decides which tool to call and
+writes the call's arguments. When one tool returns a credential that a later tool needs, the usual design lets the model
+copy the credential into the next call (Figure~\ref{fig:relay}a). For a JSON Web Token (JWT)~\cite{rfc7519,rfc7518}, the
+copy must be exact: the token is signed, so one changed character makes the downstream service reject the request~\cite{rfc6750}.
+An LLM does not copy; it generates the token again from its context. Whether it does so reliably is an empirical question,
+and the answer decides whether this common design is safe.
 
-\revjb{This relay path} carries opaque cryptographic credentials, including JSON Web
-Tokens (JWTs)~\cite{rfc7519,rfc7518}. These values are not instructions for
-the LLM to interpret; they are integrity-critical data that a downstream
-service must receive unchanged. A single altered character can invalidate
-cryptographic verification~\cite{rfc6750} and turn an otherwise valid tool
-invocation into a hard authentication failure. The resulting fault is
-operationally significant: the affected tool call fails, there is no
-meaningful near-miss credential, and format checks may not reveal every
-corrupted value before it reaches the downstream API. This is an
-architectural problem rather than an instruction-following problem:
-established credential-propagation patterns assume the relaying component
-preserves the value exactly, but an LLM is a probabilistic component that
-generates a new tool-call argument rather than acting as a transparent
-transport channel, and prompt instructions do not create a deterministic
-integrity guarantee. In privacy-preserving architectures where authentication
-and signing occur locally and the resulting credential must be relayed
-through an LLM orchestrator to a remote API~\cite{anonymous2026issre}, this
-failure mode is directly exposed.
+\textbf{Terminology.} A \emph{credential} is a secret value that proves identity to a service; a \emph{bearer token} is a
+credential that grants access to whoever presents it; a \emph{JWT} is a bearer token made of three Base64url segments
+(header, payload, signature). \emph{Relay} means that the model receives the credential in a tool result and writes it into a
+later tool call. A \emph{handle} is a short random reference that stands for a credential held elsewhere. A run is a
+\emph{failure} when the relayed value is not byte-for-byte identical to the original; the \emph{defect/failure rate} (\DFR)
+is the share of failed runs.
 
-Existing work has examined unreliable LLM output, secret memorisation, and
-security risks in LLM-integrated systems~\cite{huang2025hallucination,
-ji2023hallucination, nie2025decoding, abadeh2026mcp}. These contributions are
-important but do not characterise the runtime integrity of a novel credential
-relayed through a live LLM tool chain, nor do they provide a reference
-architecture for removing that credential from the inference path. We
-therefore study the prevalence, character, and mitigability of JWT relay
-corruption, and evaluate an architectural response \revjb{we call the Credential
-Interception Vault}.
-
-We advance the following research proposition:
-
+We advance the following research statement:
 \begin{quote}
-\textit{For MCP deployments that would otherwise relay cryptographic
-credentials through LLM inference, prompt-engineering mitigations are
-insufficient to establish byte-exact relay integrity under current frontier
-models. A deterministic architectural bypass that removes the credential from
-the inference path eliminates this direct relay failure mode in the studied
-systems, independently of the LLM used.}
+\textit{When an LLM agent relays a cryptographic credential by value, the credential is corrupted at a rate that no current
+model, prompt or model generation reduces to zero. Integrity therefore cannot come from the model; it requires an architecture
+that keeps the credential out of the model's output altogether.}
 \end{quote}
 
-We structure the investigation around three research questions:
-
-\begin{itemize}[itemsep=1pt,parsep=0pt,topsep=2pt]
-  \item \RQ{1}: How prevalent is JWT corruption in LLM-mediated MCP relay, and
-    how does it vary across the frontier model landscape?
-  \item \RQ{2}: What forms does JWT corruption take, and how are corruption
-    events distributed across credential structure and length?
-  \item \RQ{3}: To what extent can prompt-engineering mitigations reduce JWT
-    corruption, and why do they not establish an integrity guarantee?
+We test this statement with three research questions:
+\begin{itemize}
+  \item \RQ{1}: \emph{How often do LLMs fail to relay a JWT verbatim, and how much do models differ?} Without a measurement
+    across many models, practitioners cannot tell whether the failure is a quirk of one model or a property of the design.
+  \item \RQ{2}: \emph{Which factors change the rate, and what do failures look like?} Token length, context size, sampling
+    temperature, provider, model generation and failure type determine whether choosing a model or tuning a deployment can
+    manage the risk.
+  \item \RQ{3}: \emph{Does prompting remove the failure, and does passing a handle instead of the credential?} Prompting is
+    the first mitigation practitioners try; a handle is the alternative that an architecture can provide.
 \end{itemize}
 
-Motivated by these findings, we further present and validate \revjb{this
-architecture}, \revjb{which removes} the credential
-from the LLM inference path and eliminates the direct relay failure mode by
-construction (Sections~\ref{sec:reference_architecture}--\ref{sec:case_study}).
+We answer these questions with a benchmarking study of \nModelsAll models in two periods six months apart (July and December
+2026) on the same frozen harness, three controls that isolate prompt wording, vocabulary and value type, and a field case study.
+The paper makes three contributions:
+\begin{itemize}
+  \item \Contrib{1}: a measurement of verbatim credential relay across \nModelsAll models and \nRunsAllBlocks runs, with per-model rates
+    and a failure taxonomy;
+  \item \Contrib{2}: evidence from controlled comparisons on what changes the rate (length, prompt instruction, vocabulary, period and model lineage),
+    including equivalence analyses that state which prompt effects can and cannot be excluded;
+  \item \Contrib{3}: a reference architecture, the Credential Interception Vault, derived from these findings, that places a
+    \emph{deterministic shell around the probabilistic core} of the agent, with field observations from
+    the deployment where the pattern first appeared.
+\end{itemize}
+All data, code and analysis are archived (Data Availability).
 
-This paper makes seven contributions:
-\begin{enumerate}[itemsep=1pt,parsep=0pt,topsep=2pt]
-    \item An empirical characterisation of JWT relay fidelity across 16
-      frontier LLMs in 48{,}000 controlled \revjb{tool-chain} runs, producing a cross-model
-      defect rate ranking (\Contrib{1}).
-    \item A failure taxonomy distinguishing six outcome types with
-      security severity ordering (\Contrib{2}).
-    \item A corruption characterisation identifying length-related and
-      credential-segment concentration patterns, providing empirical evidence
-      \revjb{for prioritizing which credential-relay patterns warrant further
-      mechanistic investigation} (\Contrib{3}).
-    \item An evaluation of prompt-based mitigation showing that the tested
-      explicit production instruction does not eliminate corruption (19.9\%
-      residual \DFR{} under production instruction conditions) (\Contrib{4}).
-    \item The Credential Interception Vault, a model-agnostic reference
-      architecture that removes credentials from LLM inference and thereby
-      eliminates direct credential relay by construction (\Contrib{5}).
-    \item An industrial case study validating the architecture in a
-      production blockchain trading system (\Contrib{6}).
-    \item An open replication package (\Contrib{7}).
-\end{enumerate}
-\revjb{The primary goal of this work is to determine if the failure occurs at a
-meaningful rate and to identify an architectural solution that eliminates
-direct credential relay; causal attribution of the underlying mechanism is
-identified as a direction for future work} (Section~\ref{sec:conclusion}).
-
-Section~\ref{sec:related_work} surveys related work; Section~\ref{sec:study_design}
-presents the design; Section~\ref{sec:results} reports \RQ{1}--\RQ{3}.
-Sections~\ref{sec:reference_architecture}--\ref{sec:case_study} present the Vault RA and case study.
-Sections~\ref{sec:discussion}--\ref{sec:conclusion} discuss, address threats, and conclude.
+Section~\ref{sec:related_work} gives background and related work, Section~\ref{sec:study_design} the study design and
+Section~\ref{sec:results} the results. Section~\ref{sec:reference_architecture} presents the architecture,
+Section~\ref{sec:case_study} the case study, and Sections~\ref{sec:discussion}--\ref{sec:conclusion} discuss implications,
+threats and conclusions.

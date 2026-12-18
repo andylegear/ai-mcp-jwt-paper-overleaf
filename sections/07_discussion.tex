@@ -1,65 +1,73 @@
-% Section 7: Discussion
-% Source: context/Discussion_and_Conclusions.md §D2-D8
-% Source: context/ICSA_RA_Literature_Review.md §12
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 7: Discussion. Interpretation of the results; numbers from generated/numbers.tex. No em-dashes.
 
 \section{Discussion}\label{sec:discussion}
 
-The empirical findings and case study evidence converge on a single conclusion:
-LLM credential relay corruption is a systematic failure mode that prompt
-engineering did not eliminate in any condition tested, motivating an architectural
-response. We discuss six implications.
+We first interpret what the data say about the failure (\RQ{1}, \RQ{2}), then what they mean for evaluating LLM components, and
+finally for design and practice (\RQ{3}, \Contrib{3}).
 
-\textbf{Prompt engineering as insufficient mitigation.}
-The production system deployed the most explicit bearerToken instruction
-achievable within the MCP tool schema (318 characters naming the RSA mechanism,
-the 403 consequence, and single-character precision). It produced 19.9\%
-\DFR{} ($p\!=\!0.16$; a null result, not a positive equivalence claim). BPE tokenisation
-boundaries \emph{appear} to operate below the instruction-following layer; no
-instruction eliminated corruption in any of the 16 models tested. In the conditions
-evaluated, prompt improvement was bounded at $\sim$5~pp (L1-to-L3) with no approach toward zero. We present
-this as an \emph{observed practical insufficiency}: the most aggressive prompting
-strategy available under MCP schema constraints did not reduce \DFR{} to an
-acceptable level for cryptographic relay. Formal equivalence testing (TOST with a pre-specified margin)
-remains future work; the current finding is sufficient to motivate an
-architectural bypass.
+\subsection{What the data say about the failure}
 
-\textbf{Mitigation vs.\ bypass: a category difference.}
-The Vault achieves zero \DFR{} by construction for the byte-relay property
-(a design argument, not an additional empirical measurement): removing the
-credential from inference makes byte-level corruption architecturally
-impossible. This guarantee is scoped to relay fidelity; it does not address
-credential theft at rest, token expiry, revocation, or replay attacks;
-those remain the responsibility of the surrounding identity infrastructure. Prompt-based mitigation asks how to
-make the LLM relay more reliably; \DFR{} remains above zero. These are
-solutions to different problems. Bypass is appropriate when correctness is
-required (RSA verification is binary), when the failure is
-unrecoverable (HTTP~403 with no retry), and when credentials are sensitive personal data~\cite{gdpr2016}.
+\textbf{Relay by value is a design defect, not a model defect.} The failure appeared in all \nModelsAll models, in both
+periods, with and without provider-side reasoning, in flagship and low-cost models, and under the most deterministic sampling.
+Model choice matters, since rates differ by two orders of magnitude, but none of the attributes we recorded (family, strand, reasoning, flagship status, period)
+predicted which models would fail; only region did, on the strength of three European models. For a component whose errors are silent until the API
+rejects the call, even the best observed rate of \dfrModelMin is a defect rate, not a tolerance.
 
-\textbf{When to apply the Vault.}
-Apply when: (i)~credential length exceeds $\sim$200~chars;
-(ii)~a cryptographic signature is present; or (iii)~a relay error is unrecoverable.
-Prompt mitigation may suffice in retry-tolerant contexts below that threshold.
+\textbf{The model usually knows the token; it fails to reproduce it.} Most failures are near-misses: the model calls the right
+tool, puts a JWT-shaped value in the right parameter, and gets one or a few characters wrong (\levEqOneAll of corrupted tokens
+differ by a single character). Skipped tool calls were rare (\toolCallFailCtwo of December runs), and failures given a tool call
+(\failGivenToolCallCtwo) were close to the overall December rate. The failure therefore sits in reproducing the bytes, not in
+deciding what to do, which is why instructions about \emph{what} to do (``copy this exactly'') barely change it. It also explains
+why such errors escape review: a token that differs in one of a thousand characters looks correct to a person and to a format
+check.
 
-\textbf{Organic convergence validates the RA.}
-The production Vault was implemented independently without reference to
-this research (Section~\ref{sec:trajectory}), confirming the RA as
-naturally emergent and transferable without requiring rediscovery.
+\textbf{Where errors land, and what repair can reach.} Changes fell mostly in the payload (\segPayload of corrupted tokens), the
+longest segment of our tokens, and rarely in the signature (\segSignature), which is consistent with errors falling wherever the
+characters are rather than at a particular position. Repair that targets single-character changes in the signature, as in the
+case study, can therefore reach only a small share of laboratory corruptions, and none of the \levGtFiveAll that differ by more
+than five characters. Repair can shorten the tail; it cannot close it.
 
-\textbf{Credential lengths are increasing; the risk may worsen.}
-Gibberish bias intensifies with larger vocabularies~\cite{chen2026gibberish}.
-NIST key sizes~\cite{barker2020nistkeys} and post-quantum
-algorithms~\cite{nist2024pqc} (CRYSTALS-Dilithium: 2{,}420~bytes; SPHINCS+:
-7{,}856~bytes) would push tokens deeper into the high-\DFR{} tier, making 17.3\% a
-conservative lower bound (this projection requires empirical validation). The
-Vault addresses this trajectory without modification.
+\textbf{Length is the main lever, and it points the wrong way.} Rates were flat from 341 to 512 characters (up to \dfrTierMediumAll) and rose
+to \dfrTierLongAll at 912 and \dfrTierVeryLongAll at 1{,}411 characters. Production tokens with RSA signatures
+(about 1{,}080 characters in the case study) already lie in the high-failure range, and richer claims and post-quantum
+signatures~\cite{barker2020nistkeys,nist2024pqc} will make tokens longer. Tests with short tokens therefore understate the risk
+of real deployments. Tokenisation of random-looking text~\cite{chen2026gibberish} is a plausible mechanism, but this study
+does not test it.
 
-\textbf{Broader implications for agentic AI systems.}
-As LLM-based agent systems proliferate~\cite{wang2024survey}, any opaque
-high-entropy string (API keys, hash digests, certificate fragments) may share
-the same distribution-shift vulnerability. JWT relay is the validated case;
-extension to other credential classes is a hypothesis requiring independent
-empirical confirmation. The eco arm
-($\rho\!=\!0.740$) provides a reusable calibration instrument for
-deployment-specific risk.
+\textbf{Newer models do not make the problem go away.} The typical model did not improve between July and December (median
+\dfrMedianModelJuly and \dfrMedianModelCtwo), and within model lines a release could move by tens of points in either direction
+(Claude Sonnet~4.6, +\lonDiffClaudeSonnetFourSix~pp; Gemini~3 Flash, \lonDiffGeminiThreeFlash~pp; GLM-5.4,
++\lonDiffGLMFiveFour~pp). Relay fidelity is not a capability that providers optimise or report, so it behaves like an
+unmonitored property of each release: a team that chooses a model for its low rate inherits a risk that can change with any
+update, without notice.
+
+\subsection{What the data mean for evaluating LLM components}
+
+\textbf{Pooled rates mislead.} The pooled rate fell from \dfrPooledJuly to \dfrPooledCtwo between periods while the median model
+got slightly worse; the drop came from which models happened to be in each cohort. A single pooled defect rate, as reported in
+many LLM evaluations, mixes model choice with model behaviour. Per-model rates with intervals, and comparisons that use the model
+as the unit, are needed to say anything about a population of models.
+
+\textbf{Realism changes rates but not rankings.} Production vocabulary in the tool schema was associated with fewer failures
+(\eThreeVocabDiff~pp in the matched-prompt experiment), while rankings carried over from the neutral to the production setting ($\rho=\ecoTierRhoAll$).
+Laboratory benchmarks are therefore useful to compare models, but a deployment's own schema and token format are needed to
+estimate its rate.
+
+\textbf{Null results need bounds.} ``No significant difference'' would have been reported as ``prompting does not help''.
+The equivalence analysis is more useful: effects larger than about \eThreeInstrMinMargin~pp are unlikely, smaller ones are
+possible, and that bound is what a practitioner needs to decide whether a mitigation is worth trying.
+
+\subsection{What the data mean for design and practice}
+
+\textbf{Mitigation and bypass solve different problems.} Prompting and repair try to make the model relay more reliably, and
+the rate stays above zero. The Vault removes the relay, so the property holds by construction for any model; the model only has
+to relay a short handle, which it did without error in all \nEFive runs. Bypass is the right choice when correctness is binary
+(a signature check), when a failure cannot usefully be retried (most failures occur even at temperature 0.0, so an identical
+retry is likely to fail again), and when the credential is personal data that should not reach a third-party
+provider~\cite{gdpr2016}.
+
+\textbf{Guidance for practitioners.} Do not pass signed credentials through model output; hold them in deterministic code and
+give the model a handle. Where by-value relay cannot be avoided, verify every token before use and treat repair as partial.
+Benchmark candidate models on the deployment's own token format, and keep a test mode that disables the mitigation, as the
+case-study team did, so the hidden failure rate can be re-measured on every model update. The same advice applies to API keys,
+hashes and identifiers, which must also be copied exactly, although we tested only JWTs.

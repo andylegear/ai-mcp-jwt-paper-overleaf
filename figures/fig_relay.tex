@@ -1,0 +1,43 @@
+% Figure: credential relay in an MCP tool chain, without and with the Vault (R1.2).
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, inner sep=3pt, fill=#1},
+  box/.default=white,
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  bad/.style={arr, red!70!black},
+  good/.style={arr, green!45!black},
+  lab/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt}]
+% (a) direct relay
+\node[font=\small\bfseries, anchor=west] at (-0.2,1.95) {(a) Credential relayed through the model};
+\node[box=blue!8, minimum width=24mm] (llm) at (3.6,1.05) {LLM\\(tool-call generation)};
+\node[box=gray!10, minimum width=20mm] (t1) at (0.9,0) {Credential tool\\\texttt{acquire\_token}};
+\node[box=gray!10, minimum width=20mm] (t2) at (6.3,0) {Authenticated tool\\\texttt{place\_order}};
+\node[box=gray!10, minimum width=14mm] (api) at (8.4,0) {API};
+\draw[arr] (t1.north) |- node[lab, pos=0.75, above]{JWT in tool result} (llm.west);
+\draw[bad] (llm.east) -| node[lab, pos=0.25, above]{JWT re-generated\\as an argument} (t2.north);
+\draw[arr] (t2) -- (api);
+\node[font=\scriptsize, text=red!70!black, align=center] at (3.6,-0.05) {one changed character\\$\Rightarrow$ signature fails (403)};
+% (b) Vault
+\begin{scope}[xshift=9.6cm]
+\node[font=\small\bfseries, anchor=west] at (-0.2,1.95) {(b) Credential held by the Vault; the model sees a handle};
+\node[box=blue!8, minimum width=24mm] (llm2) at (3.6,1.05) {LLM\\(tool-call generation)};
+\node[box=red!12, minimum width=56mm, minimum height=6mm] (v) at (3.6,0) {Credential Interception Vault (deterministic)};
+\node[box=gray!10, minimum width=14mm] (t1b) at (1.5,-0.95) {Credential\\tool};
+\node[box=gray!10, minimum width=14mm] (t2b) at (5.7,-0.95) {Authenticated\\tool};
+\draw[arr] (t1b.north) -- node[lab, left, pos=0.5]{JWT} (t1b.north |- v.south);
+\draw[arr] (v.north -| llm2.west) ++(0.3,0) -- node[lab, left]{handle} ([xshift=0.3cm]llm2.south west);
+\draw[arr] ([xshift=-0.3cm]llm2.south east) -- node[lab, right]{handle} ([xshift=-0.3cm]v.north -| llm2.east);
+\draw[good] (t2b.north |- v.south) -- node[lab, right, pos=0.5]{JWT, exact bytes} (t2b.north);
+\end{scope}
+\end{tikzpicture}
+\Description{Two diagrams side by side. Left: a credential tool returns a JSON Web Token to the language model, which must write
+the token again as an argument of the next tool call; a changed character makes the signature check at the API fail.
+Right: the same chain with a Vault between tools and model; the Vault keeps the token, gives the model only a short handle,
+and puts the stored token back into the outgoing call, so the token never passes through the model.}
+\caption{Credential relay in an MCP tool chain. (a) Without a Vault, the model must reproduce the token character by
+character when it writes the next tool call. (b) With the Credential Interception Vault, the token is intercepted and cached,
+the model handles only an opaque handle, and the cached bytes are injected into the outgoing call.}
+\label{fig:relay}
+\end{figure*}

@@ -1,0 +1,42 @@
+% Figure: C4 container view of the Credential Interception Vault, redrawn from the earlier diagram with legible text.
+% Six containers inside the system boundary (the earlier text said five; R3.16).
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  c/.style={draw=#1!70!black, fill=#1!12, rounded corners=2pt, align=center, text width=24mm, minimum height=10mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=1.8mm]}},
+  key/.style={-{Stealth[length=1.8mm]}, thick, red!70!black},
+  lab/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt}]
+\node[c=gray] (user) at (-2.9,0) {\textbf{Service consumer}\\person or system};
+\node[c=blue] (agent) at (0.5,0) {\textbf{Decision-making agent}\\MCP client [VP]};
+\node[c=blue] (agg) at (4.0,0.75) {\textbf{Tool schema aggregator}\\optional [VP]};
+\node[c=blue] (inf) at (4.0,-1.05) {\textbf{Inference coordinator}\\optional [VP]};
+\node[c=blue] (ctool) at (7.5,0.75) {\textbf{Credential-bearing tool}\\MCP server [VP]};
+\node[c=red, very thick] (vault) at (11.0,0.75) {\textbf{Credential Interception Vault}\\invariant: intercept,\\cache, inject};
+\node[c=blue] (atool) at (11.0,-1.05) {\textbf{Authenticated tool}\\MCP server [VP]};
+\node[c=gray] (llm) at (4.0,-2.6) {\textbf{LLM inference provider}\\receives handles only};
+\node[c=gray] (res) at (11.0,-2.6) {\textbf{Protected resource}\\API [VP]};
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=3pt, inner sep=5pt, fit=(agent) (agg) (inf) (ctool) (vault) (atool),
+      label={[font=\footnotesize\bfseries, anchor=south west]south west:System boundary}] {};
+\end{scope}
+\draw[arr] (user) -- node[lab, above]{request} (agent);
+\draw[arr] (agent.north) |- node[lab, pos=0.75, above]{tool call (handle)} (agg.west);
+\draw[arr] (agent.south) |- node[lab, pos=0.75, below]{context, schemas} (inf.west);
+\draw[arr] (inf) -- node[lab, right]{prompt with handles} (llm);
+\draw[arr] (agg) -- node[lab, above]{acquire} (ctool);
+\draw[key] (ctool) -- node[lab, above]{JWT} (vault);
+\draw[key] (vault.north) -- ++(0,0.55) -| node[lab, pos=0.25, above]{opaque handle} (agent.north west);
+\draw[key] (vault) -- node[lab, left]{inject exact bytes} (atool);
+\draw[arr] (atool) -- node[lab, right]{request} (res);
+\end{tikzpicture}
+\Description{Container diagram. Inside a dashed system boundary are six containers: decision-making agent, optional tool schema
+aggregator, optional inference coordinator, credential-bearing tool, the Credential Interception Vault (highlighted as the
+invariant) and the authenticated tool. Outside are the service consumer, the LLM inference provider, which receives only handles,
+and the protected resource. The credential flows from the credential-bearing tool into the Vault, the agent receives only a
+handle, and the Vault injects the exact credential into the authenticated tool, which calls the protected resource.}
+\caption{Container view of the Credential Interception Vault (C4 notation~\cite{brown2018c4}). The Vault (red) is the invariant;
+blue containers are variation points [VP] (Table~\ref{tab:variation}); grey elements are outside the system. Credential flows are red.}
+\label{fig:c4}
+\end{figure*}

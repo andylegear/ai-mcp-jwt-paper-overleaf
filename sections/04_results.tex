@@ -1,194 +1,98 @@
-% Section 4: Results
-% Source: context/Discussion_and_Conclusions.md §D2-D4, §D12
-% Source: context/Paper_Layout_Plan.md §4
-%
-% EM-DASH PROHIBITION: Do not use --- or \textemdash. Use colons or semicolons.
+% Section 4: Results. Every number is a macro from generated/numbers.tex. No em-dashes.
 
-\section{Empirical Study Results}\label{sec:results}
+\section{Results}\label{sec:results}
 
-A total of 50{,}400 runs completed (48{,}000 at L2, the primary analysis
-condition; 2{,}400 at L1). We report
-results organised by research question.
+\subsection{RQ1 (C1): How often relay fails, and how much models differ}\label{sec:rq1}
 
-\subsection{RQ1: Prevalence and Cross-Model Variation}\label{sec:rq1}
+Every one of the \nModelsAll models failed in some runs (Table~\ref{tab:models_dfr}, Figure~\ref{fig:dfr_model}). The typical
+model failed in \dfrMedianModelAll of L2 runs (median), and pooled over all \nAllMainLTwo L2 runs \DFR was \dfrPooledAll
+(95\% CI \ciPooledAll). One model is an outlier: Mistral Large~3 failed in \dfrModelMax of runs because it almost always
+described the token instead of relaying it (manual inspection of 50 outputs confirmed this explanation mode). Setting it aside,
+per-model rates ranged from \dfrModelMin to \dfrModelMaxExclOutlier with a mean of \dfrMeanModelExclOutlier, and the pooled rate
+was \dfrPooledExclMaxAll (\ciPooledExclMaxAll). Its successor, Mistral Large~4, failed in \dfrMistralLargeFour of runs, mostly
+through corruption. Models differ far more than chance allows: \nPairsSig of \nPairs model pairs differ after correction.
 
-The pre-declared primary aggregate is pooled \DFR{} across all 16~models
-at L2 (48{,}000 runs); the 15-model figure excluding the Mistral~Large~3
-outlier is a pre-specified sensitivity check.
-
-The overall JWT Defect/Failure Rate across 16 models under L2 conditions was
-\textbf{18.0\%} (95\% CI: [17.6\%, 18.3\%]). Approximately one in six
-authenticated tool-chain invocations produced a cryptographically invalid JWT.
-
-Per-model \DFR{} ranged from \textbf{0.5\% to 99.8\%}
-(Table~\ref{tab:failure_matrix}, Figure~\ref{fig:dfr_model}).
-No model achieved zero \DFR{}.
-
-\textbf{Outlier analysis: Mistral Large~3.}
-Mistral Large~3 (99.8\% \DFR{}, 3{,}000 L2 runs) is qualitatively distinct.
-Manual inspection of 50~outputs confirms explanation-mode semantic substitution
-as the dominant failure (99.0\%): the model returns a description rather than
-the credential. Two causes are consistent:
-(i)~a \emph{tokenisation artifact} (aggressive BPE fragmentation favouring
-paraphrase), or (ii)~a \emph{model-configuration artifact} (the pinned
-version's instruction-following profile prioritising explanation).
-The implication is that some models may be inherently unsuitable for direct
-credential relay, strengthening the case for an architectural bypass. Excluding this outlier, pooled \DFR{} is
-\textbf{12.5\%} (95\% CI: [12.2\%, 12.8\%], $N\!=\!45{,}000$, 15~models),
-confirming that the headline finding is not driven by a single outlier.
-BH-corrected pairwise Fisher's exact tests across all
-$\binom{16}{2}\!=\!120$ model pairs found 110 of 120 pairs (92\%) significantly
-different at $\alpha\!=\!0.05$, confirming near-universal heterogeneity.
+\input{generated/tab_models_dfr}
 
 \begin{figure}[t]
-  \centering
-  \includegraphics[width=0.82\columnwidth]{figures/fig01_dfr_by_model.pdf}
-  \vspace{-4pt}\caption{Per-model JWT Defect/Failure Rate with Clopper-Pearson 95\%
-  confidence intervals, sorted ascending and grouped by tier.}
-  \label{fig:dfr_model}
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_dfr_by_model.pdf}
+\Description{Dot plot of the failure rate of each of 28 models with 95 percent intervals on a partly logarithmic axis, sorted from
+Mistral Large 3 at almost 100 percent to Claude Sonnet 5 at 0.5 percent; July and December models are marked differently and are
+spread over the whole range.}
+\caption{Per-model \DFR on L2 runs with 95\% Clopper-Pearson intervals (axis linear to 10\%, logarithmic above).}
+\label{fig:dfr_model}
 \end{figure}
 
-% Table 4: Per-model failure-type breakdown matrix
-\begin{table*}[t]
-\centering
-\footnotesize
-\vspace{-4pt}\caption{Per-model failure-type breakdown. Values are percentages of total L2 runs per model. \DFR{} = $1 -$ Exact Match \%.
-Clopper-Pearson 95\% CIs reported for \DFR{} only.}
-\label{tab:failure_matrix}
-\begin{tabular}{@{}llrrrrrr@{}}
-\toprule
-\textbf{Model} & \textbf{Tier} & \textbf{Exact \%} & \textbf{Corrupt \%} & \textbf{Sem.Sub \%} & \textbf{Abst \%} & \textbf{DFR \%} & \textbf{95\% CI} \\
-\midrule
-% Data extracted from reports/parquet/main_l2.parquet (N=48,000 L2 runs)
-% Sorted by DFR descending. Corrupt\% merges corrupted + truncated categories.
-% Note: Refusal rate was 0.0\% for all 16 models and is omitted from this table.
-Mistral Large 3          & EF & 0.2  & 0.0  & 99.0 & 0.8 & 99.8 & [99.6, 99.9] \\
-Gemini 2.5 Flash         & GL & 51.2 & 48.7 & 0.0  & 0.1 & 48.8 & [47.0, 50.6] \\
-Claude Sonnet 4.6        & SL & 70.4 & 0.6  & 28.0 & 1.0 & 29.6 & [28.0, 31.3] \\
-Gemma 4 E4B              & LO & 68.0 & 28.9 & 1.4  & 1.7 & 32.0 & [30.3, 33.7] \\
-Mistral Small 4          & EF & 73.2 & 22.4 & 4.2  & 0.2 & 26.8 & [25.2, 28.4] \\
-\midrule
-o4-mini                  & R  & 87.9 & 5.4  & 0.0  & 6.7 & 12.1 & [11.0, 13.3] \\
-Claude Haiku 4.5         & CE & 89.7 & 10.0 & 0.3  & 0.0 & 10.3 & [9.2, 11.4] \\
-GPT-5.4-mini             & CE & 93.5 & 6.5  & 0.0  & 0.0 & 6.5  & [5.7, 7.5] \\
-Gemini 3.5 Flash         & WF & 93.9 & 5.2  & 0.0  & 0.9 & 6.1  & [5.2, 7.0] \\
-Gemini 3.1 Flash-Lite    & CE & 94.8 & 0.4  & 4.7  & 0.0 & 5.2  & [4.4, 6.0] \\
-\midrule
-DeepSeek V3              & CF & 96.1 & 3.8  & 0.1  & 0.0 & 3.9  & [3.2, 4.6] \\
-GLM-4 Flash              & CF & 96.7 & 1.8  & 0.0  & 1.6 & 3.3  & [2.7, 4.0] \\
-Claude Sonnet 5          & WF & 99.5 & 0.5  & 0.0  & 0.0 & 0.5  & [0.3, 0.8] \\
-Claude Sonnet 4.5        & SL & 99.0 & 1.0  & 0.0  & 0.0 & 1.0  & [0.6, 1.4] \\
-GPT-4o (pin.)            & LB & 99.1 & 0.5  & 0.5  & 0.0 & 0.9  & [0.6, 1.3] \\
-Gemini 3 Flash           & GL & 99.3 & 0.7  & 0.0  & 0.0 & 0.7  & [0.4, 1.0] \\
-\midrule
-\textbf{All models (N=48,000)} & & 82.0 & 8.5 & 8.6 & 0.8 & \textbf{18.0} & [17.6, 18.3] \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\textbf{Periods and model groups.} We analyse all models as one pool, but the two collection periods also give a longitudinal
+view. The pooled rate was lower in December (\dfrPooledCtwo) than in July (\dfrPooledJuly), mainly
+because July included the two highest models, but the typical model was not better: the model median was \dfrMedianModelJuly in
+July and \dfrMedianModelCtwo in December (model-level Mann-Whitney $p=\periodMwP$).
 
-No model exhibited safety-based refusal (0.0\%; see taxonomy,
-Table~\ref{tab:taxonomy}). Cost-efficient models do not uniformly exhibit
-higher \DFR{} than frontier models. The reasoning-tier model (o4-mini) shows a distinctive profile:
-chain-of-thought inference fragments credentials through an additional
-generation layer. Chinese frontier models show \DFR{} consistent with
-different BPE vocabularies from Chinese-dominant corpora.
+Newer releases did not reliably improve. Table~\ref{tab:lineage} follows eight model lines through successive releases; each
+row gives a release's \DFR and the change from the release before it in the same line, in percentage points. Six of the twelve
+successor releases failed more often than their predecessor, for example GLM-5.4 (+\lonDiffGLMFiveFour~pp) and GPT-6 Luna
+(+\lonDiffGPTSixLuna~pp), while Claude Sonnet~4.6 failed in \dfrClaudeSonnetFourSix of runs between two releases near 1\%.
+Neither model family, strand, reasoning mode nor flagship status explained the differences between models (Kruskal-Wallis on
+model rates, all $p\geq\kwRegionP$). In a GEE over all models, flagship status (OR \geeAFlagshipOr, 95\% CI \geeAFlagshipCi) and
+period (OR \geeAPeriodOr, \geeAPeriodCi) had no detectable effect. European models failed more often (OR \geeAEuropeOr,
+\geeAEuropeCi), an estimate that rests on three models, and among December models provider-side reasoning did not help (OR
+\geeBReasoningOr, \geeBReasoningCi).
 
-\subsection{RQ2: Structural Anatomy of Corruption}\label{sec:rq2}
+\input{generated/tab_lineage}
 
-\textbf{Length-gating.}
-\DFR{} increases monotonically across tiers (Figure~\ref{fig:length_trend}):
-short~12.6\%, medium-low~12.6\%, medium~13.6\%, long~22.2\%, very-long~28.7\%
-(Spearman $\rho\!=\!0.900$, $p\!=\!0.037$). A Mantel-Haenszel test
-(high tiers: long\,+\,very-long vs.\ low tiers: short\,+\,medium-low;
-16~model strata) confirms a significant length effect:
-OR~=~4.785 (95\% CI: [1.14, 20.0], $p\!<\!0.001$).
-This result is identical when Mistral~Large~3 is excluded
-(OR~=~4.785, 15~strata, $p\!<\!0.001$), confirming the length effect
-is not an artefact of that single outlier.
-Context depth DFR is monotonically increasing across three levels
-($\rho\!=\!1.000$; $n\!=\!3$ precludes a meaningful permutation $p$-value);
-A within-model GEE (groups\ =\ model, controlling for JWT length tier)
-yields OR~=~1.093 (95\% CI: [0.84,~1.42], $p\!=\!0.51$), indicating no
-statistically significant independent context effect once model identity
-and token-length are held constant.
+\subsection{RQ2 (C1, C2): What changes the rate, and what failures look like}\label{sec:rq2}
+
+\textbf{Token length.} \DFR was roughly flat between 341 and 512 characters (\dfrTierMediumLowAll to \dfrTierMediumAll) and
+rose to \dfrTierLongAll at 912 and \dfrTierVeryLongAll at 1{,}411 characters (Table~\ref{tab:tiers}, Figure~\ref{fig:length_trend}).
+Within each model, tokens of 912 and 1{,}411 characters had \mhOrAll times the odds of failure of the two shortest tiers
+(Mantel-Haenszel OR \mhOrAll, 95\% CI \mhCiAll, \mhStrataAll models; July \mhOrJuly, December \mhOrCtwo). The effect is not
+universal: a few models, such as GPT-6.3 Astra, failed more often on short tokens.
 
 \begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.82\textwidth]{figures/fig02_length_trend.pdf}
-  \vspace{-4pt}\caption{\DFR{} by JWT length tier and context depth (left) and per-model
-  \DFR{} heatmap across length tiers (right). The onset of non-trivial
-  corruption occurs at $\sim$200 characters.}
-  \label{fig:length_trend}
+\centering
+\includegraphics[width=\textwidth]{figures/fig_length.pdf}
+\Description{Left: line chart of the failure rate against generated token length for July, December and pooled runs; the rate is
+roughly flat from 341 to 512 characters and rises steeply at 912 and 1,411 characters in both periods. Right: heat map of the
+failure rate of each model at each length tier, showing that most models fail more often on longer tokens, with exceptions.}
+\caption{\DFR by token length. Left: pooled and per period. Right: per model (cell values in \%); tiers ordered by generated length.}
+\label{fig:length_trend}
 \end{figure*}
 
-\textbf{Segment analysis.}
-Segment Corruption Rate (SCR) analysis reveals that payload corruption dominates:
-among character-level failures, 92.8\% involve payload mismatch, followed by
-signature (11.3\%) and header (0.4\%). For the synthetic HS256 tokens used, the
-payload is the longest Base64url segment; this segment-level length-gating mirrors
-the JWT-level finding, consistent with BPE boundary exposure scaling with segment
-length.
-Among corrupted runs, 41.0\% show single-character substitution
-(Levenshtein $L\!=\!1$) and 35.1\% show $L>5$ (mean $L\!=\!59.5$, pulled
-upward by near-total rewrites), indicating a bimodal severity distribution.
-DFR at fully deterministic sampling ($T\!=\!0.0$) was 17.3\%, only 1.3~pp
-below $T\!=\!0.7$ (18.6\%), confirming the dominant failure mode is
-deterministic, not sampling-noise-driven.
+\textbf{Context and temperature.} Context depth had no detectable effect once model and length were accounted for (GEE OR
+\ctxGeeOr per depth step, 95\% CI \ctxGeeCi). Among the \tempModelsAll models that accepted a temperature, \DFR was
+\dfrTempZeroAll at 0.0 and \dfrTempSevenAll at 0.7 (difference \tempDiffAll~pp, 95\% CI \tempDiffCiAll), so most failures occur
+even under the most deterministic sampling.
 
-\textbf{Failure taxonomy.}
-Table~\ref{tab:taxonomy} presents the six-outcome taxonomy (\Contrib{2}).
-Character-level corruption (Levenshtein $\geq 1$, modal distance $L\!=\!1$) is
-the dominant failure mode. Truncation (credential cut short) is a structurally
-distinct sub-mode observed in 0.4\% of runs and reported merged with
-\texttt{corrupted} in Table~\ref{tab:failure_matrix}. Semantic substitution,
-where the LLM decodes the JWT payload and returns a plausible but
-cryptographically invalid value, is rare but architecturally critical: it is
-undetectable by any validation mechanism that does not hold a reference copy of
-the original token.
+\textbf{Failure types.} Of all L2 runs, \rateCorruptAll were corrupted, \rateSemSubAll were semantic substitutions (mostly from
+Mistral Large~3 and Claude Sonnet~4.6), \rateTruncAll were truncated and \rateAbstAll were abstentions; no L2 run was refused.
+Separating relay from tool use, \noRelayAll of runs relayed no value at all, and among runs that relayed a value
+\failGivenRelayAll failed. In December, where tool calls were recorded, models skipped the tool call in \toolCallFailCtwo of runs,
+and \failGivenToolCallCtwo of the calls they made carried a wrong token. Corruption is usually small: \levEqOneAll of corrupted
+tokens differ by one character and \levGtFiveAll by more than five (mean \levMeanAll). The payload segment, the longest, was
+changed in \segPayload of corrupted tokens, the signature in \segSignature and the header in \segHeader.
 
-\begin{table}[t]
-\centering
-\footnotesize
-\vspace{-4pt}\caption{Six-outcome taxonomy of JWT relay results (\Contrib{2}). The
-architectural implication column motivates the design decisions in
-Section~\ref{sec:reference_architecture}. \texttt{refusal} had 0.0\%
-observation rate in this study but is architecturally relevant
-(Section~\ref{sec:ra_motivation}).}
-\label{tab:taxonomy}
-\begin{tabular}{@{}lp{4.5cm}@{}}
-\toprule
-\textbf{Outcome} & \textbf{Architectural Implication} \\
-\midrule
-\texttt{exact\_match}  & No intervention required \\
-\texttt{corrupted}     & Interceptor must hold reference copy \\
-\texttt{truncated}     & Credential shortened; same cryptographic impact as corrupted \\
-\texttt{sem\_sub}      & Levenshtein detection insufficient; credential must not pass through LLM \\
-\texttt{abstention}    & LLM cannot be relied upon for credential forwarding \\
-\texttt{refusal}       & Out-of-band credential passing is the only solution \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{RQ3 (C2): Prompting and handles}\label{sec:rq3}
 
-\subsection{RQ3: Prompt Engineering as Insufficient Mitigation}\label{sec:rq3}
+\textbf{Prompt level.} On matched cells (Section~\ref{sec:controls}), the realistic L2 task and the bare L1 copy request gave
+similar rates (model-level difference \lOneLTwoAllDiff~pp, 90\% CI \lOneLTwoAllCi; Wilcoxon $p=\lOneLTwoAllWilcoxon$).
 
-The L1$\rightarrow$L2 prompt transition produces a marginal, non-significant
-change in overall \DFR{} ($+1.1$~pp, $p\!=\!0.18$), confirming that
-increased instruction detail did not eliminate the observed corruption.
+\textbf{Production instruction.} With the production schema and its explicit 318-character instruction, \DFR was \dfrEcoAll
+(eco arm). Compared with the same models at the same token lengths without that schema, the difference was \ecoTierAllDiff~pp
+(90\% CI \ecoTierAllCi; Wilcoxon $p=\ecoTierAllWilcoxon$), and model rankings were preserved (Spearman $\rho=\ecoTierRhoAll$).
 
-The ecological validity arm ($N\!=\!1{,}600$) provides the key measurement
-under production conditions. Using the production \texttt{BearerTokenParam} instruction
-(318~characters, explicitly naming the RSA signature consequence), the \DFR{}
-was \textbf{19.9\%}. The difference from the main study at the same length tier
-was $+1.9$~percentage points ($p\!=\!0.16$, Wilcoxon; not
-significant). Spearman's rank correlation between eco arm and main experiment
-model rankings was $\rho\!=\!0.740$ ($p\!=\!0.001$), confirming that model
-rankings transfer to production conditions.
+\textbf{Vocabulary versus instruction.} The matched-prompt experiment separates the two (Table~\ref{tab:e3}). The critical
+instruction did not reduce failures (instruction effect \eThreeInstrDiff~pp, 90\% CI \eThreeInstrCi). Production vocabulary was
+associated with fewer failures (\eThreeVocabDiff~pp, 90\% CI \eThreeVocabCi, Wilcoxon $p=\eThreeVocabWilcoxon$; the bootstrap
+interval excludes zero, the $t$-based interval does not), and the two did not interact (\eThreeInterDiff~pp, \eThreeInterCi).
 
-The most explicit instruction achievable within the MCP tool schema design space
-produces a result statistically indistinguishable from neutral vocabulary.
-Corruption persists regardless of prompt specificity; BPE tokenisation boundaries
-appear to operate below the level of instruction-following behaviour and were not
-overcome by any prompt tested in this study. We note that non-significance alone
-does not constitute formal equivalence: establishing a true prompt ceiling would
-require pre-specified equivalence margins and a TOST procedure, which is
-identified as future work (Section~\ref{sec:conclusion}).
+\input{generated/tab_e3}
+
+\textbf{Equivalence.} None of these comparisons is equivalent to zero within $\pm$\tostMargin~pp (TOST $p\geq\eThreeInterTost$).
+The data exclude large prompt effects but not moderate ones: equivalence would hold only with margins of about
+\ecoTierAllMinMargin~pp for the production schema, \eThreeInterMinMargin~pp for the interaction and \eThreeInstrMinMargin~pp for the
+instruction and the prompt level. Prompting may help somewhat; it does not make relay reliable.
+
+\textbf{Handle relay.} When the tool returned a \handleLen-character random handle instead of a token, all twelve December models
+relayed it correctly in all \nEFive runs (\nEFiveFail failures; upper limit of the 95\% CI \eFiveUpper), against
+\dfrShortTierCtwo for their 420-character JWTs.

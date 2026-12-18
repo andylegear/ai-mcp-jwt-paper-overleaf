@@ -10,7 +10,7 @@
 
 % [CONFIRMED] EASE 2025
 @inproceedings{song2025callnavi,
-  author    = {Song, Yerim and others},
+  author    = {Song, Yewei and Tang, Xunzhu and Lothritz, Cedric and Ezzini, Saad and Klein, Jacques and Bissyand{\'e}, Tegawend{\'e} F. and Boytsov, Andrey and Ble, Ulrick and Goujon, Anne},
   title     = {{CallNavi}: A Challenge and Empirical Study on {LLM} Function Calling and Routing},
   booktitle = {Proc. 29th Int. Conf. on Evaluation and Assessment in Software Engineering (EASE)},
   year      = {2025},
@@ -28,7 +28,7 @@
 
 % [ARXIV]
 @misc{haque2026verbatim,
-  author        = {Haque, Md Ashraful and others},
+  author        = {Haque, Mohd Ariful and Gupta, Kishor Datta and Rahman, Mohammad Ashiqur and George, Roy},
   title         = {Verbatim Data Transcription Failures in {LLM} Code Generation: A State-Tracking Stress Test},
   year          = {2026},
   eprint        = {2601.03640},
@@ -202,10 +202,22 @@
 % [CONFIRMED] — NIST PQC standards (FIPS 204, 205, 206)
 @techreport{nist2024pqc,
   author      = {{National Institute of Standards and Technology}},
-  title       = {Module-Lattice-Based Digital Signature Standard ({FIPS} 204), Stateless Hash-Based Digital Signature Standard ({FIPS} 205), and {SLH-DSA} ({FIPS} 206)},
+  title       = {Module-Lattice-Based Digital Signature Standard},
   institution = {NIST},
+  number      = {FIPS 204},
+  type        = {Federal Information Processing Standards Publication},
   year        = {2024},
-  note        = {Post-Quantum Cryptography Standardization}
+  doi         = {10.6028/NIST.FIPS.204}
+}
+
+@techreport{nist2024slhdsa,
+  author      = {{National Institute of Standards and Technology}},
+  title       = {Stateless Hash-Based Digital Signature Standard},
+  institution = {NIST},
+  number      = {FIPS 205},
+  type        = {Federal Information Processing Standards Publication},
+  year        = {2024},
+  doi         = {10.6028/NIST.FIPS.205}
 }
 
 % ═══════════════════════════════════════════════════════════════════════════════
@@ -267,7 +279,7 @@
 
 % [CONFIRMED] — NDSS 2026 (top-4 security venue)
 @inproceedings{li2026ace,
-  author    = {Li, Evan and others},
+  author    = {Li, Evan and Mallick, Tushin and Rose, Evan and Robertson, William and Oprea, Alina and Nita-Rotaru, Cristina},
   title     = {{ACE}: A Security Architecture for {LLM}-Integrated App Systems},
   booktitle = {Proc. Network and Distributed System Security Symposium (NDSS)},
   year      = {2026},
@@ -308,7 +320,7 @@
 
 % [CONFIRMED]
 @inproceedings{nie2025decoding,
-  author    = {Nie, Yuqing and others},
+  author    = {Nie, Yuqing and Wang, Chong and Wang, Kailong and Xu, Guoai and Xu, Guosheng and Wang, Haoyu},
   title     = {Decoding Secret Memorisation in Code {LLMs} Through Token-Level Characterisation},
   booktitle = {Proc. IEEE/ACM Int. Conf. on Software Engineering (ICSE)},
   year      = {2025},
@@ -330,7 +342,7 @@
 
 % [CONFIRMED] [VERIFY DOI] — paper number .6 in ACL Findings 2026 is low; verify at aclanthology.org
 @inproceedings{chen2026gibberish,
-  author    = {Chen, Meifang and others},
+  author    = {Chen, Meifang and Yang, Zhe and Huang, Nianchen and Huang, Yizhan and Li, Yichen and Li, Zihan and Lyu, Michael R.},
   title     = {Understanding Secret Leakage Risks in Code {LLMs}: A Tokenization Perspective},
   booktitle = {Findings of the Association for Computational Linguistics (ACL)},
   year      = {2026},
@@ -497,7 +509,7 @@
 
 % ANON: Replace with real citation for camera-ready
 @inproceedings{anonymous2026issre,
-  author    = {[Anonymous]},
+  author    = {Anonymous},
   title     = {[Title withheld for double-anonymous review]},
   booktitle = {Proc. IEEE Int. Symp. on Software Reliability Engineering (ISSRE)},
   year      = {2026},
@@ -527,4 +539,60 @@
   year         = {2024},
   howpublished = {\url{https://www.vaultproject.io/}},
   note         = {Accessed 2026-07-31}
+}
+
+@misc{willison2023dualllm,
+  author       = {Willison, Simon},
+  title        = {The {Dual LLM} Pattern for Building {AI} Assistants That Can Resist Prompt Injection},
+  year         = {2023},
+  howpublished = {\url{https://simonwillison.net/2023/Apr/25/dual-llm-pattern/}},
+  note         = {Accessed 18 December 2026}
+}
+
+@misc{debenedetti2025camel,
+  author        = {Debenedetti, Edoardo and Shumailov, Ilia and Fan, Tianqi and Hayes, Jamie and Carlini, Nicholas and Fabian, Daniel and Kern, Christoph and Shi, Chongyang and Terzis, Andreas and Tram{\`e}r, Florian},
+  title         = {Defeating Prompt Injections by Design},
+  year          = {2025},
+  eprint        = {2503.18813},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CR}
+}
+
+@misc{curity2024phantom,
+  author       = {{Curity}},
+  title        = {The Phantom Token Approach},
+  howpublished = {\url{https://curity.io/resources/learn/phantom-token-pattern/}},
+  year         = {2024},
+  note         = {Accessed 18 December 2026}
+}
+
+@misc{ralph2020empirical,
+  author        = {Ralph, Paul and others},
+  title         = {Empirical Standards for Software Engineering Research},
+  year          = {2020},
+  eprint        = {2010.03525},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SE}
+}
+
+@article{lakens2017equivalence,
+  author  = {Lakens, Dani{\"e}l},
+  title   = {Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses},
+  journal = {Social Psychological and Personality Science},
+  volume  = {8},
+  number  = {4},
+  pages   = {355--362},
+  year    = {2017},
+  doi     = {10.1177/1948550617697177}
+}
+
+@article{robins1986mh,
+  author  = {Robins, James and Breslow, Norman and Greenland, Sander},
+  title   = {Estimators of the {Mantel-Haenszel} Variance Consistent in Both Sparse Data and Large-Strata Limiting Models},
+  journal = {Biometrics},
+  volume  = {42},
+  number  = {2},
+  pages   = {311--323},
+  year    = {1986},
+  doi     = {10.2307/2531052}
 }
