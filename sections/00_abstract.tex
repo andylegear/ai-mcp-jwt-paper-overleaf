@@ -1,20 +1,16 @@
 % Section: Abstract. No em-dashes.
 
 \begin{abstract}
-LLM agents increasingly coordinate many tools, passing data from one tool to the next through the model itself; the Model
-Context Protocol (MCP) is a common way to build such tool chains, but not the only one. A frequent item in this traffic is an
-authentication token: one tool obtains it, and the model must hand it to another tool that uses it to act on the user's behalf.
-To do so, the model writes the signed token back out character by character, and one wrong character is enough for the
-receiving service to reject the call. We asked how often this
-goes wrong, and whether better prompts, newer models or a different architecture can prevent it. Across \nModelsAll models from
-six providers, tested on the same frozen harness in July and December 2026 (\nRunsAllBlocks runs), every model corrupted the
-JSON Web Token it was asked to relay. The typical model failed in \dfrMedianModelAll of runs, and per-model rates ranged from
-\dfrModelMin to \dfrModelMaxExclOutlier, apart from one outlier that almost never relayed the token. The typical model did not
-improve over the six months, and longer tokens failed far more often (odds ratio \mhOrAll). An explicit production-grade
-instruction brought no detectable benefit, and controlled experiments bound any remaining prompt effect to about ten percentage
-points at most. When the same models were given a short opaque handle instead of the token, they relayed it without a single error in
-\nEFive runs. These results point to a design response rather than a better prompt: keep the credential in deterministic code and
-let the model refer to it. We describe this Credential Interception Vault as a reference architecture. In the industrial
-deployment where it emerged, \mcpShareBeforeVault of validated tokens were corrupted before the Vault was introduced, and none
-while it was in use.
+LLM agents increasingly pass data between tools through the model itself, for example in Model Context Protocol (MCP) tool
+chains. Often this data is an authentication token that one tool obtains and another needs. The model must write the signed
+token back out character by character, and one wrong character makes the receiving service reject the call. We asked how
+often this goes wrong and whether better prompts, newer models or a different architecture prevent it. Across \nModelsAll
+models from six providers, tested on the same frozen harness in July and December 2026 (\nRunsAllBlocks runs), every model
+corrupted the JSON Web Token it relayed. The typical model failed in \dfrMedianModelAll of runs (range \dfrModelMin to
+\dfrModelMaxExclOutlier, apart from one outlier), did not improve over six months, and failed far more often on longer tokens
+(odds ratio \mhOrAll). A production-grade instruction brought no detectable benefit. Given a short opaque handle instead,
+the same models made no errors in \nEFive runs. The answer is a design, not a prompt: keep the credential in deterministic code
+and let the model refer to it. We describe this Credential Interception Vault as a reference architecture. In the industrial
+deployment where it emerged, \mcpShareBeforeVault of validated tokens were corrupted before the Vault and none while it was
+in use.
 \end{abstract}
